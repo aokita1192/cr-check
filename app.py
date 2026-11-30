@@ -90,20 +90,52 @@ button[kind="secondary"]:hover { border-color: #3B82F6 !important; color: #3B82F
 /* タブをヘッダー風に */
 [data-baseweb="tab-list"] { gap: 4px; border-bottom: 1px solid #E2E8F0; }
 [data-baseweb="tab"] { height: 44px; padding: 0 16px; font-weight: 600; color: #64748B; }
-[data-baseweb="tab"][aria-selected="true"] { color: #2563EB; }
-[data-baseweb="tab-highlight"] { background-color: #2563EB !important; height: 3px; }
+[data-baseweb="tab"][aria-selected="true"] { color: #5B3FE0; }
+[data-baseweb="tab-highlight"] { background-color: #5B3FE0 !important; height: 3px; }
+/* デザイン反映：配色（紫）・背景・幅 */
+.stApp { background-color: #F6F7F9 !important; }
+.main .block-container { max-width: 1160px !important; }
+button[kind="primary"], [data-testid="baseButton-primary"] {
+    background: #5B3FE0 !important; box-shadow: none !important; border-radius: 10px !important; }
+button[kind="primary"]:hover { background: #4A31C7 !important; transform: none !important; box-shadow: none !important; }
+button[kind="primary"]:disabled { background: #EEF0F4 !important; color: #626B7F !important; border: 1px solid #E3E6EB !important; }
+button[kind="secondary"]:hover { border-color: #5B3FE0 !important; color: #5B3FE0 !important; }
+button[kind="tertiary"] { color: #B42318 !important; }
+[data-testid="stRadio"] label:has(input:checked) { background: #5B3FE0 !important; border-color: #5B3FE0 !important; box-shadow: none !important; }
 /* 共通ヘッダー */
-.app-header { display:flex; align-items:center; gap:.6rem; padding:.2rem 0 .6rem; }
-.app-header .logo-mark { font-size:1.4rem; }
-.app-header .logo { font-size:1.25rem; font-weight:700; color:#0F172A; }
-.app-header .tag { font-size:.75rem; background:#EFF6FF; color:#2563EB; padding:.15em .7em; border-radius:999px; font-weight:600; }
-.app-header .user { margin-left:auto; font-size:.82rem; color:#64748B; }
+.app-header { display:flex; align-items:center; gap:10px; height:60px; padding:0 1.2rem; margin-bottom:.4rem;
+    background:#fff; border:1px solid #E3E6EB; border-radius:14px; }
+.app-header .logo-mark { width:32px; height:32px; border-radius:8px; background:#5B3FE0; color:#fff;
+    display:inline-flex; align-items:center; justify-content:center; }
+.app-header .logo { font-size:16px; font-weight:700; color:#1B2230; }
+.app-header .user { margin-left:auto; height:36px; padding:0 14px; border:1px solid #D0D5DD; border-radius:999px;
+    display:inline-flex; align-items:center; gap:8px; font-size:14px; color:#1B2230; }
+.page-title { font-size:28px !important; font-weight:700 !important; margin:0 !important; padding:0 !important; color:#1B2230 !important; }
+.page-sub { margin:6px 0 0; color:#454F63; }
+.reg-link { font-size:14px; font-weight:500; color:#5B3FE0; text-decoration:none; }
+/* 判定の基準（セグメント） */
+.st-key-svc_seg [data-testid="stRadio"] > div { background:#E9ECF1; padding:4px; border-radius:12px; gap:4px; }
+.st-key-svc_seg [data-testid="stRadio"] label { border:0 !important; border-radius:9px !important; background:transparent !important;
+    box-shadow:none !important; color:#454F63 !important; padding:.4rem 1.2rem !important; }
+.st-key-svc_seg [data-testid="stRadio"] label:has(input:checked) { background:#fff !important; color:#5B3FE0 !important;
+    font-weight:700 !important; box-shadow:0 1px 2px rgba(16,24,40,.12) !important; }
+.st-key-svc_seg [data-testid="stRadio"] label p { color:inherit !important; }
+/* 入力カード（タブ風の切替） */
+.st-key-input_card { background:#fff; border:1px solid #E3E6EB !important; border-radius:16px !important; }
+.st-key-input_card [data-testid="stRadio"] > div { gap:4px; border-bottom:1px solid #E3E6EB; }
+.st-key-input_card [data-testid="stRadio"] label { background:transparent !important; border:0 !important; border-radius:0 !important;
+    border-bottom:3px solid transparent !important; box-shadow:none !important; padding:.9rem 1rem !important; color:#454F63 !important; }
+.st-key-input_card [data-testid="stRadio"] label:has(input:checked) { background:transparent !important; border-bottom-color:#5B3FE0 !important;
+    color:#5B3FE0 !important; font-weight:700 !important; }
+.st-key-input_card [data-testid="stRadio"] label p { color:inherit !important; }
+.st-key-rows_pane_hidden, .st-key-paste_pane_hidden { display:none !important; }
 /* 下部固定の操作バー */
-.st-key-action_bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 99; background: #fff;
+.st-key-action_bar, .st-key-input_bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 99; background: #fff;
     border-top: 1px solid #E2E8F0; padding: .6rem 2rem; box-shadow: 0 -4px 16px rgba(15,23,42,.06); }
-body:has([data-testid="stSidebar"][aria-expanded="true"]) .st-key-action_bar { left: 21rem; }
+body:has([data-testid="stSidebar"][aria-expanded="true"]) .st-key-action_bar,
+body:has([data-testid="stSidebar"][aria-expanded="true"]) .st-key-input_bar { left: 21rem; }
 .ab-msg { font-size: .85rem; color: #475569; } .ab-msg.warn { color: #B42318; } .ab-msg.ok { color: #0E6F4F; }
-.ab-link { font-size: .85rem; color: #2563EB; text-decoration: none; font-weight: 600; }
+.ab-link { font-size: .85rem; color: #5B3FE0; text-decoration: none; font-weight: 600; }
 
 [data-testid="stDataEditor"] {
     border-radius: 10px !important; border: 1.5px solid #E2E8F0 !important;
@@ -1076,7 +1108,7 @@ _AGREE_LABEL, _DISAGREE_LABEL = "判定に同意", "同意しない"
 _OK_PREVIEW = 5
 
 
-def _stepper_html(saved: bool) -> str:
+def _stepper_html(saved: bool, stage: str = "result") -> str:
     def dot(n: int, state: str) -> str:
         if state == "done":
             inner, bg, bd, fg = "✓", "#5B3FE0", "#5B3FE0", "#fff"
@@ -1086,8 +1118,11 @@ def _stepper_html(saved: bool) -> str:
             inner, bg, bd, fg = str(n), "#fff", "#D0D5DD", "#626B7F"
         return (f"<span style='width:28px;height:28px;box-sizing:border-box;border-radius:50%;background:{bg};border:2px solid {bd};"
                 f"color:{fg};font-size:14px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;'>{inner}</span>")
-    steps = [("入力", "done"), ("AIチェック", "done"),
-             ("結果確認", "done" if saved else "current"), ("フィードバック", "done" if saved else "todo")]
+    if stage == "input":
+        steps = [("入力", "current"), ("AIチェック", "todo"), ("結果確認", "todo"), ("フィードバック", "todo")]
+    else:
+        steps = [("入力", "done"), ("AIチェック", "done"),
+                 ("結果確認", "done" if saved else "current"), ("フィードバック", "done" if saved else "todo")]
     parts = []
     for i, (name, state) in enumerate(steps):
         weight = "700" if state == "current" else "400"
@@ -1743,8 +1778,10 @@ with st.sidebar:
 
 # ─── 共通ヘッダー ────────────────────────────────────────────────────────────
 st.markdown(
-    f"<div class='app-header'><span class='logo-mark'>🤖</span><span class='logo'>台本チェック</span>"
-    f"<span class='tag'>AI審査ツール</span>"
+    "<div class='app-header'><span class='logo-mark'><svg width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' "
+    "stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z'/>"
+    "<path d='M14 3v5h5'/><path d='M9 14l2 2 4-4'/></svg></span>"
+    "<span class='logo'>MOTA クリエイティブチェック</span>"
     f"<span class='user'>{admin_badge} {user_email}</span></div>",
     unsafe_allow_html=True,
 )
@@ -1758,33 +1795,34 @@ else:
 # ─── メインタブ ───────────────────────────────────────────────────────────────
 with tab_main:
     st.markdown("<div id='top-anchor'></div>", unsafe_allow_html=True)
-    st.markdown("""
-    <p style="color:#64748B;font-size:0.85rem;margin-top:0.5rem;margin-bottom:1rem;">
-      台本のセリフ・注釈をペーストして「AIチェックを実行」を押すだけで、レギュレーション違反を自動検出します。
-    </p>
-    """, unsafe_allow_html=True)
-
-    selected_service = st.radio(
-        "チェック対象",
-        options=list(SERVICES.keys()),
-        horizontal=True,
-        label_visibility="collapsed",
-    )
+    t_left, t_right = st.columns([5, 4], vertical_alignment="bottom")
+    with t_left:
+        st.markdown("<h1 class='page-title'>台本チェック</h1>"
+                    "<p class='page-sub'>アフィリエイターの台本を、レギュレーションに基づいて判定します。</p>",
+                    unsafe_allow_html=True)
+    with t_right:
+        s_lbl, s_sel, s_link = st.columns([1.1, 2.4, 2.2], vertical_alignment="center")
+        s_lbl.markdown("<span style='font-size:14px;color:#626B7F;'>判定の基準</span>", unsafe_allow_html=True)
+        with s_sel, st.container(key="svc_seg"):
+            selected_service = st.radio(
+                "チェック対象",
+                options=list(SERVICES.keys()),
+                horizontal=True,
+                label_visibility="collapsed",
+            )
 
     if selected_service != st.session_state.current_service:
         st.session_state.current_service = selected_service
 
     reg_url = SERVICES[selected_service].get("reg_url", "")
     if reg_url:
-        st.markdown(
-            f'<a href="{reg_url}" target="_blank" style="'
-            'font-size:0.8rem;color:#3B82F6;text-decoration:none;font-weight:500;'
-            'display:inline-flex;align-items:center;gap:0.3em;margin-top:0.25rem;'
-            '">📋 レギュレーションを確認する →</a>',
-            unsafe_allow_html=True,
-        )
+        s_link.markdown(f'<a href="{reg_url}" target="_blank" class="reg-link">レギュレーションを確認 ↗</a>',
+                        unsafe_allow_html=True)
 
-    st.divider()
+    has_results = ("audit_results" in st.session_state
+                   and st.session_state.audit_results.get("service") == selected_service)
+    if not has_results:
+        st.markdown(_stepper_html(False, stage="input"), unsafe_allow_html=True)
 
     # サービス確定後にサイドバーの動的部分を追加
     with st.sidebar:
@@ -1802,13 +1840,12 @@ with tab_main:
                 unsafe_allow_html=True,
             )
 
-    # ─── 台本入力テーブル ─────────────────────────────────────────────────────
-    st.markdown("<h2 style='margin-bottom:0.75rem;'>📋 台本入力</h2>", unsafe_allow_html=True)
-
-    # サービスごとにエディタ状態を管理
+    # ─── 台本入力 ─────────────────────────────────────────────────────────────
     _base_key = f"editor_base_df_{selected_service}"
     _key_idx  = f"editor_key_idx_{selected_service}"
     _prev_key = f"editor_prev_df_{selected_service}"
+    _mode_key = f"input_mode_{selected_service}"
+    _paste_key = f"bulk_paste_{selected_service}"
     if _base_key not in st.session_state:
         st.session_state[_base_key] = pd.DataFrame({"セリフ": [""] * 10, "注釈": [""] * 10})
     if _key_idx not in st.session_state:
@@ -1816,94 +1853,108 @@ with tab_main:
     if _prev_key not in st.session_state:
         st.session_state[_prev_key] = None
 
-    # 一括貼り付けエリア
-    with st.expander("📥 一括貼り付け（全セリフをまとめて入力）", expanded=False):
-        st.markdown(
-            "<p style='color:#64748B;font-size:0.82rem;margin-bottom:0.5rem;'>"
-            "台本テキストをそのまま貼り付けてください。改行ごとに1行ずつ分割します。"
-            "　※〜 の行は直前のセリフの注釈に自動割り当て。【〜・PR・# 始まりの行はスキップします。"
-            "</p>",
-            unsafe_allow_html=True,
-        )
-        bulk_text = st.text_area(
-            "bulk",
-            height=220,
-            placeholder="ここに台本テキストを貼り付け…",
-            label_visibility="collapsed",
-            key=f"bulk_paste_{selected_service}",
-        )
-        _c1, _c2, _c3 = st.columns([1.3, 1, 3])
-        with _c1:
-            _import_clicked = st.button(
-                "📋 分割して取り込む", type="primary",
-                use_container_width=True, key="btn_bulk_import",
-            )
-        with _c2:
-            _undo_clicked = st.button(
-                "↩️ 元に戻す",
+    def _parse_bulk(text: str) -> list[dict]:
+        """貼り付けテキストをセリフ・注釈に分割する。※行は直前のセリフの注釈、【・〜・PR・# 始まりは除外。"""
+        rows: list[dict] = []
+        for raw in (text or "").splitlines():
+            line = raw.strip()
+            if not line or line.startswith(("【", "PR", "#", "〜")):
+                continue
+            if line.startswith("※"):
+                if rows and not rows[-1]["注釈"]:
+                    rows[-1]["注釈"] = line
+                continue
+            rows.append({"セリフ": line, "注釈": ""})
+        return rows
+
+    def _import_bulk() -> None:
+        rows = _parse_bulk(st.session_state.get(_paste_key, ""))
+        if not rows:
+            return
+        n = len(rows)
+        st.session_state[_prev_key] = st.session_state[_base_key].copy()
+        while len(rows) < 10:
+            rows.append({"セリフ": "", "注釈": ""})
+        st.session_state[_base_key] = pd.DataFrame(rows)
+        st.session_state[_key_idx] += 1
+        st.session_state[_mode_key] = "1行ずつ入力"
+        st.session_state[_paste_key] = ""
+        st.session_state["input_flash"] = f"セリフ {n}件を取り込みました"
+
+    def _undo_bulk() -> None:
+        st.session_state[_base_key] = st.session_state[_prev_key]
+        st.session_state[_prev_key] = None
+        st.session_state[_key_idx] += 1
+
+    def _clear_paste() -> None:
+        st.session_state[_paste_key] = ""
+
+    if _flash := st.session_state.pop("input_flash", None):
+        st.toast(_flash)
+
+    with st.container(border=True, key="input_card"):
+        input_mode = st.radio("入力方法", ["1行ずつ入力", "一括貼り付け"], horizontal=True,
+                              key=_mode_key, label_visibility="collapsed")
+        # 非表示側のウィジェットも描画し続ける（描画しないと入力内容が失われるため、CSSで隠す）
+        with st.container(key="rows_pane" if input_mode == "1行ずつ入力" else "rows_pane_hidden"):
+            edited_df: pd.DataFrame = st.data_editor(
+                st.session_state[_base_key],
+                num_rows="dynamic",
                 use_container_width=True,
-                disabled=(st.session_state[_prev_key] is None),
-                key="btn_bulk_undo",
+                height=430,
+                key=f"data_editor_{selected_service}_{st.session_state[_key_idx]}",
+                column_config={
+                    "セリフ": st.column_config.TextColumn("セリフ", help="チェックしたいセリフを入力", width="large"),
+                    "注釈": st.column_config.TextColumn("注釈（任意）", help="補足情報（任意）", width="medium"),
+                },
             )
+        with st.container(key="paste_pane" if input_mode == "一括貼り付け" else "paste_pane_hidden"):
+            c_ta, c_rules = st.columns([2.4, 1])
+            with c_ta:
+                st.markdown("<p style='color:#454F63;font-size:14px;margin:0 0 .5rem;'>台本全体をそのまま貼り付けてください。セリフと注釈は自動で分けられ、「1行ずつ入力」の表に取り込まれます。</p>",
+                            unsafe_allow_html=True)
+                _bulk_text = st.text_area("台本テキスト", height=340, placeholder="ここに台本を貼り付け",
+                                          label_visibility="collapsed", key=_paste_key)
+                _pr = _parse_bulk(_bulk_text)
+                st.markdown(f"<span style='font-size:14px;color:#454F63;'>取り込み結果の見込み：セリフ <b>{len(_pr)}件</b> ・ 注釈 <b>{sum(1 for r in _pr if r['注釈'])}件</b></span>",
+                            unsafe_allow_html=True)
+                _b1, _b2, _b3, _ = st.columns([1.5, 1, 1, 1.5])
+                _b1.button("分割して取り込む →", type="primary", key="btn_bulk_import", use_container_width=True,
+                           on_click=_import_bulk, disabled=not _pr)
+                _b2.button("元に戻す", key="btn_bulk_undo", use_container_width=True, on_click=_undo_bulk,
+                           disabled=st.session_state[_prev_key] is None)
+                _b3.button("クリア", key="btn_bulk_clear", use_container_width=True, on_click=_clear_paste)
+            with c_rules:
+                st.markdown(
+                    "<div style='padding:1.2rem;border:1px solid #E3E6EB;border-radius:16px;background:#fff;font-size:14px;'>"
+                    "<div style='font-size:16px;font-weight:700;margin-bottom:.8rem;'>貼り付けのルール</div>"
+                    "<p>① 改行ごとに、1つのセリフとして分けます。</p>"
+                    "<p>② 「※」で始まる行は、直前のセリフの注釈になります。</p>"
+                    "<div style='border:1px solid #E3E6EB;border-radius:10px;overflow:hidden;font-size:13px;margin-bottom:.8rem;'>"
+                    "<div style='padding:8px 12px;'>最大10社の概算見積もりがわかる。</div>"
+                    "<div style='padding:8px 12px;background:#F2F4F7;color:#454F63;border-top:1px solid #E3E6EB;'>※最大10社（エリアにより異なります）。</div></div>"
+                    "<p>③ 「【」「〜」「PR」「#」で始まる行は、取り込まれません。</p></div>",
+                    unsafe_allow_html=True)
 
-        if _import_clicked:
-            if bulk_text.strip():
-                _skip_prefixes = ("【", "PR", "#")
-                _rows: list[dict] = []
-                for raw in bulk_text.splitlines():
-                    line = raw.strip()
-                    if not line:
-                        continue
-                    if any(line.startswith(p) for p in _skip_prefixes):
-                        continue
-                    if line.startswith("※"):
-                        if _rows and not _rows[-1]["注釈"]:
-                            _rows[-1]["注釈"] = line
-                        continue
-                    _rows.append({"セリフ": line, "注釈": ""})
-                if _rows:
-                    st.session_state[_prev_key] = st.session_state[_base_key].copy()
-                    while len(_rows) < 10:
-                        _rows.append({"セリフ": "", "注釈": ""})
-                    st.session_state[_base_key] = pd.DataFrame(_rows)
-                    st.session_state[_key_idx] += 1
-                    _serif_count = sum(1 for r in _rows if r["セリフ"])
-                    st.success(f"✅ {_serif_count}件のセリフを取り込みました。")
-                    st.rerun()
-                else:
-                    st.warning("取り込めるセリフが見つかりませんでした。")
-            else:
-                st.warning("テキストを貼り付けてください。")
+    _filled = edited_df["セリフ"].notna() & edited_df["セリフ"].astype(str).str.strip().ne("")
+    n_lines = int(_filled.sum())
+    n_notes = int((edited_df["注釈"].notna() & edited_df["注釈"].astype(str).str.strip().ne("")).sum())
 
-        if _undo_clicked:
-            st.session_state[_base_key] = st.session_state[_prev_key]
-            st.session_state[_prev_key] = None
-            st.session_state[_key_idx] += 1
-            st.rerun()
-
-    edited_df: pd.DataFrame = st.data_editor(
-        st.session_state[_base_key],
-        num_rows="dynamic",
-        use_container_width=True,
-        height=430,
-        key=f"data_editor_{selected_service}_{st.session_state[_key_idx]}",
-        column_config={
-            "セリフ": st.column_config.TextColumn("セリフ", help="チェックしたいセリフを入力", width="large"),
-            "注釈": st.column_config.TextColumn("注釈", help="補足情報（任意）", width="medium"),
-        },
-    )
-
-    st.divider()
-    _btn_col, _reset_col, _ = st.columns([2, 1.5, 3])
-    with _btn_col:
-        run_button = st.button("🚀 AIチェックを実行", type="primary", use_container_width=True) or st.session_state.pop("rerun_check", False)
-    with _reset_col:
-        if st.button("🗑️ セリフをすべてリセット", use_container_width=True, key="btn_reset_all"):
-            st.session_state[_base_key] = pd.DataFrame({"セリフ": [""] * 10, "注釈": [""] * 10})
-            st.session_state[_prev_key] = None
-            st.session_state[_key_idx] += 1
-            st.session_state.pop("audit_results", None)
-            st.rerun()
+    # ── 画面下部に固定する入力バー（結果表示中は結果側の操作バーを使う） ──
+    run_button = bool(st.session_state.pop("rerun_check", False))
+    if not has_results:
+        st.markdown("<div style='height:5rem;'></div>", unsafe_allow_html=True)
+        with st.container(key="input_bar"):
+            _i1, _i2, _i3 = st.columns([3, 2.2, 3], vertical_alignment="center")
+            _i1.markdown(f"<span class='ab-msg'>セリフ <b>{n_lines}件</b> ・ 注釈 <b>{n_notes}件</b></span>", unsafe_allow_html=True)
+            if _i2.button("🗑 セリフをすべて削除", key="btn_reset_all", type="tertiary", use_container_width=True):
+                st.session_state[_base_key] = pd.DataFrame({"セリフ": [""] * 10, "注釈": [""] * 10})
+                st.session_state[_prev_key] = None
+                st.session_state[_key_idx] += 1
+                st.session_state.pop("audit_results", None)
+                st.rerun()
+            run_button = _i3.button("✨ AIチェックを実行" if n_lines else "セリフを入力するとチェックできます",
+                                    type="primary", disabled=n_lines == 0, use_container_width=True) or run_button
 
     # ─── 審査実行 ─────────────────────────────────────────────────────────────
     if run_button:
