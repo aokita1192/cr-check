@@ -92,6 +92,12 @@ button[kind="secondary"]:hover { border-color: #3B82F6 !important; color: #3B82F
 [data-baseweb="tab"] { height: 44px; padding: 0 16px; font-weight: 600; color: #64748B; }
 [data-baseweb="tab"][aria-selected="true"] { color: #2563EB; }
 [data-baseweb="tab-highlight"] { background-color: #2563EB !important; height: 3px; }
+/* 共通ヘッダー */
+.app-header { display:flex; align-items:center; gap:.6rem; padding:.2rem 0 .6rem; }
+.app-header .logo-mark { font-size:1.4rem; }
+.app-header .logo { font-size:1.25rem; font-weight:700; color:#0F172A; }
+.app-header .tag { font-size:.75rem; background:#EFF6FF; color:#2563EB; padding:.15em .7em; border-radius:999px; font-weight:600; }
+.app-header .user { margin-left:auto; font-size:.82rem; color:#64748B; }
 /* 下部固定の操作バー */
 .st-key-action_bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 99; background: #fff;
     border-top: 1px solid #E2E8F0; padding: .6rem 2rem; box-shadow: 0 -4px 16px rgba(15,23,42,.06); }
@@ -1735,6 +1741,14 @@ with st.sidebar:
                 unsafe_allow_html=True,
             )
 
+# ─── 共通ヘッダー ────────────────────────────────────────────────────────────
+st.markdown(
+    f"<div class='app-header'><span class='logo-mark'>🤖</span><span class='logo'>台本チェック</span>"
+    f"<span class='tag'>AI審査ツール</span>"
+    f"<span class='user'>{admin_badge} {user_email}</span></div>",
+    unsafe_allow_html=True,
+)
+
 # ─── タブ定義 ────────────────────────────────────────────────────────────────
 if is_admin:
     tab_main, tab_prompt, tab_admin = st.tabs(["🔍 台本チェック", "📝 プロンプト", "📊 管理ダッシュボード"])
@@ -1745,14 +1759,7 @@ else:
 with tab_main:
     st.markdown("<div id='top-anchor'></div>", unsafe_allow_html=True)
     st.markdown("""
-    <div style="margin-bottom:0.5rem;">
-      <span style="font-size:1.6rem;font-weight:700;color:#0F172A;">🤖 台本チェック</span>
-      <span style="margin-left:0.75rem;font-size:0.8rem;background:#EFF6FF;color:#2563EB;
-                   padding:0.2em 0.7em;border-radius:999px;font-weight:600;vertical-align:middle;">
-        AI審査ツール
-      </span>
-    </div>
-    <p style="color:#64748B;font-size:0.85rem;margin-top:0.1rem;margin-bottom:1rem;">
+    <p style="color:#64748B;font-size:0.85rem;margin-top:0.5rem;margin-bottom:1rem;">
       台本のセリフ・注釈をペーストして「AIチェックを実行」を押すだけで、レギュレーション違反を自動検出します。
     </p>
     """, unsafe_allow_html=True)
