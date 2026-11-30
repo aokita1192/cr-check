@@ -128,6 +128,12 @@ button[kind="tertiary"] { color: #B42318 !important; }
 .st-key-input_card [data-testid="stRadio"] label:has(input:checked) { background:transparent !important; border-bottom-color:#5B3FE0 !important;
     color:#5B3FE0 !important; font-weight:700 !important; }
 .st-key-input_card [data-testid="stRadio"] label p { color:inherit !important; }
+/* 問題なしの一覧：行間を詰める */
+.st-key-ok_list { gap: .15rem !important; }
+.st-key-ok_list [data-testid="stHorizontalBlock"] { gap: .5rem; align-items: center; }
+.st-key-ok_list [data-testid="stVerticalBlock"] { gap: .2rem; }
+.st-key-ok_list hr { margin: .2rem 0 !important; }
+.st-key-ok_list [data-testid="stMarkdownContainer"] p { margin-bottom: 0; }
 .st-key-rows_pane_hidden, .st-key-paste_pane_hidden { display:none !important; }
 /* 下部固定の操作バー */
 .st-key-action_bar, .st-key-input_bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 99; background: #fff;
@@ -1342,10 +1348,10 @@ def render_script_results(selected_service: str, user_email: str) -> None:
             st.caption("違反があるのに「OK」になっている場合は、「見逃しとして報告」で知らせられます。")
         show_all = st.session_state.get("ok_show_all_" + run_id, False)
         shown_nos = ok_nos if show_all else ok_nos[:_OK_PREVIEW]
-        with st.container(border=True):
+        with st.container(border=True, key="ok_list"):
             for no in shown_nos:
                 k = f"fb_{run_id}_{no}"
-                c_no, c_txt, c_btn = st.columns([1, 8, 3])
+                c_no, c_txt, c_btn = st.columns([0.7, 9, 3])
                 c_no.markdown(f"<span style='color:#626B7F;'>No.{no}</span>", unsafe_allow_html=True)
                 c_txt.markdown(f"<span style='color:#0E6F4F;font-weight:700;'>✓ OK</span>　{_md_esc(serifs[no - 1])}", unsafe_allow_html=True)
                 if notes[no - 1]:
