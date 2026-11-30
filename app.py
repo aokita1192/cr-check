@@ -137,7 +137,7 @@ button[kind="tertiary"] { color: #B42318 !important; }
 .st-key-rows_pane_hidden, .st-key-paste_pane_hidden { display:none !important; }
 /* 下部固定の操作バー */
 .st-key-action_bar, .st-key-input_bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 99; background: #fff;
-    border-top: 1px solid #E2E8F0; padding: .6rem 2rem; box-shadow: 0 -4px 16px rgba(15,23,42,.06); }
+    border-top: 1px solid #E2E8F0; padding: .6rem 10rem .6rem 2rem; box-shadow: 0 -4px 16px rgba(15,23,42,.06); }
 body:has([data-testid="stSidebar"][aria-expanded="true"]) .st-key-action_bar,
 body:has([data-testid="stSidebar"][aria-expanded="true"]) .st-key-input_bar { left: 21rem; }
 .ab-msg { font-size: .85rem; color: #475569; } .ab-msg.warn { color: #B42318; } .ab-msg.ok { color: #0E6F4F; }
@@ -1111,7 +1111,6 @@ def _esc_attr(text: str) -> str:
 # ─── 台本チェック結果画面 ─────────────────────────────────────────────────────
 _REASON_BY_LABEL = {label: code for code, label in fbl.REASONS}
 _AGREE_LABEL, _DISAGREE_LABEL = "判定に同意", "同意しない"
-_OK_PREVIEW = 5
 
 
 def _stepper_html(saved: bool, stage: str = "result") -> str:
@@ -1346,10 +1345,8 @@ def render_script_results(selected_service: str, user_email: str) -> None:
         st.markdown(f"<h3 style='margin:1.5rem 0 .25rem;'>問題なし（{len(ok_nos)}件）</h3>", unsafe_allow_html=True)
         if FEEDBACK_ENABLED:
             st.caption("違反があるのに「OK」になっている場合は、「見逃しとして報告」で知らせられます。")
-        show_all = st.session_state.get("ok_show_all_" + run_id, False)
-        shown_nos = ok_nos if show_all else ok_nos[:_OK_PREVIEW]
         with st.container(border=True, key="ok_list"):
-            for no in shown_nos:
+            for no in ok_nos:
                 k = f"fb_{run_id}_{no}"
                 c_no, c_txt, c_btn = st.columns([0.7, 9, 3])
                 c_no.markdown(f"<span style='color:#626B7F;'>No.{no}</span>", unsafe_allow_html=True)
@@ -1366,10 +1363,6 @@ def render_script_results(selected_service: str, user_email: str) -> None:
                         if not (fb.get(no, {}).get("memo") or "").strip():
                             st.markdown("<span style='color:#B42318;font-size:13px;'>内容を入力してください</span>", unsafe_allow_html=True)
                 st.divider()
-            if not show_all and len(ok_nos) > _OK_PREVIEW:
-                if st.button(f"残り{len(ok_nos) - _OK_PREVIEW}件を表示", key="ok_more_" + run_id, use_container_width=True):
-                    st.session_state["ok_show_all_" + run_id] = True
-                    st.rerun()
 
     # ── コピー・CSV ──
     lines, csv_rows = [], []
@@ -1433,8 +1426,12 @@ def render_script_results(selected_service: str, user_email: str) -> None:
             st.rerun()
         with c_copy.popover("コピー", use_container_width=True):
             st.code("\n".join(lines) if lines else "指摘はありません。", language=None)
-        c_csv.download_button("CSV", pd.DataFrame(csv_rows).to_csv(index=False).encode("utf-8-sig"),
-                              file_name=f"script_check_{datetime.utcnow():%Y%m%d_%H%M}.csv", mime="text/csv", use_container_width=True)
+        # 誤クリックでダウンロードしないよう、確認を挟む
+        with c_csv.popover("CSV", use_container_width=True):
+            st.markdown("**CSVをダウンロードしますか？**")
+            st.download_button("ダウンロードする", pd.DataFrame(csv_rows).to_csv(index=False).encode("utf-8-sig"),
+                               file_name=f"script_check_{datetime.utcnow():%Y%m%d_%H%M}.csv", mime="text/csv",
+                               type="primary", use_container_width=True, key="csv_dl_" + run_id)
         if FEEDBACK_ENABLED:
             if c_save.button("保存済み" if is_saved else "フィードバックを保存", type="primary", disabled=not can_save,
                              key="fb_open_" + run_id, use_container_width=True):
