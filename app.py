@@ -706,28 +706,59 @@ def get_allowed_emails() -> list[str]:
         return []
 
 
+_LOGIN_CSS = """
+<style>
+.stApp { background: #F6F7F9; }
+.st-key-login_card { background: #fff; border: 1px solid #E3E6EB; border-radius: 20px; padding: 2.5rem 2.5rem 2rem;
+                     box-shadow: 0 10px 40px rgba(16,24,40,.08); }
+.st-key-login_card [data-testid="stForm"] { border: 0 !important; padding: 0 !important; }
+.st-key-login_card [data-testid="stTextInput"] > div > div { border: 1px solid #D0D5DD !important; border-radius: 10px !important; }
+.st-key-login_card [data-testid="stTextInput"] > div > div:focus-within { border-color: #5B3FE0 !important; box-shadow: 0 0 0 3px #BDB1F7 !important; }
+.st-key-login_card [data-testid="stFormSubmitButton"] button { background: #5B3FE0 !important; border: 0 !important; color: #fff !important;
+                     border-radius: 10px !important; height: 48px; font-weight: 700; font-size: 1rem; }
+.st-key-login_card [data-testid="stFormSubmitButton"] button:hover { background: #4A31C7 !important; }
+.st-key-login_card [data-testid="stFormSubmitButton"] button:focus-visible { outline: 3px solid #BDB1F7; outline-offset: 2px; }
+</style>
+"""
+
+_LOGIN_HEADER = """
+<div style="text-align:center;">
+  <div style="width:64px;height:64px;margin:0 auto 1rem;border-radius:16px;background:#5B3FE0;color:#fff;display:flex;align-items:center;justify-content:center;">
+    <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/><path d="M9 14l2 2 4-4"/></svg>
+  </div>
+  <h1 style="margin:0;font-size:1.75rem;font-weight:700;color:#1B2230;line-height:1.3;">台本チェック</h1>
+  <p style="margin:.5rem 0 1.5rem;color:#454F63;font-size:.95rem;line-height:1.6;">アフィリエイター台本の<br>レギュレーション判定（社内向け）</p>
+</div>
+"""
+
+
 def show_login_page() -> None:
-    _, col, _ = st.columns([1, 1.2, 1])
+    st.markdown(_LOGIN_CSS, unsafe_allow_html=True)
+    st.markdown("<div style='height:6vh'></div>", unsafe_allow_html=True)
+    _, col, _ = st.columns([1, 1.1, 1])
     with col:
-        st.markdown("""
-        <div class="login-card">
-            <div class="login-logo">🤖</div>
-            <h2 class="login-title">台本チェック</h2>
-            <p class="login-sub">メールアドレスを入力してご利用ください</p>
-        </div>
-        """, unsafe_allow_html=True)
-        st.markdown('<p class="login-input-label">メールアドレス</p>', unsafe_allow_html=True)
-        email_input = st.text_input("メールアドレス", placeholder="your@mota.inc", label_visibility="collapsed", key="login_email_input")
-        if st.button("ログイン →", type="primary", use_container_width=True):
-            email = email_input.strip()
-            allowed = get_allowed_emails()
-            if not email or "@" not in email:
-                st.error("有効なメールアドレスを入力してください。")
-            elif allowed and email not in allowed:
-                st.error("このメールアドレスにはアクセス権がありません。担当者にお問い合わせください。")
-            else:
-                st.session_state.user_email = email
-                st.rerun()
+        with st.container(key="login_card"):
+            st.markdown(_LOGIN_HEADER, unsafe_allow_html=True)
+            with st.form("login_form", border=False):
+                st.markdown("<div style='font-size:.9rem;font-weight:700;color:#1B2230;margin-bottom:.25rem;'>メールアドレス</div>", unsafe_allow_html=True)
+                try:
+                    email_input = st.text_input("メールアドレス", placeholder="name@mota.inc", label_visibility="collapsed",
+                                                key="login_email_input", icon=":material/mail:")
+                except TypeError:  # icon引数が無い古いStreamlit
+                    email_input = st.text_input("メールアドレス", placeholder="name@mota.inc", label_visibility="collapsed", key="login_email_input")
+                st.markdown("<div style='font-size:.82rem;color:#626B7F;margin:-.25rem 0 .75rem;'>会社のメールアドレス（@mota.inc）でログインできます</div>", unsafe_allow_html=True)
+                submitted = st.form_submit_button("ログイン →", use_container_width=True)
+            st.markdown("<div style='text-align:center;font-size:.82rem;color:#626B7F;margin-top:1rem;'>このツールは社内専用です。</div>", unsafe_allow_html=True)
+            if submitted:
+                email = email_input.strip()
+                allowed = get_allowed_emails()
+                if not email or "@" not in email:
+                    st.error("有効なメールアドレスを入力してください。")
+                elif allowed and email not in allowed:
+                    st.error("このメールアドレスにはアクセス権がありません。担当者にお問い合わせください。")
+                else:
+                    st.session_state.user_email = email
+                    st.rerun()
 
 
 # ─── レギュレーション取得 ─────────────────────────────────────────────────────
@@ -1430,7 +1461,8 @@ def render_script_results(selected_service: str, user_email: str) -> None:
         return
     msg = f"フィードバック入力済み：**{S['input_count']}件**"
     if S["error_count"]:
-        msg += f"　　:red[未入力の項目が{S['error_count']}件あります]"
+        err_nos_fb = [f"No.{n}" for n in sorted(fb_statuses) if fbl.validate_item(fb_statuses[n], fb.get(n) or {})]
+        msg += f"　　:red[未入力の項目が{S['error_count']}件あります（{'、'.join(err_nos_fb)}）。入力すると保存できます]"
     elif is_saved:
         msg += f"　　:green[保存済み（{entry['at']} UTC）]"
     elif is_dirty:
@@ -1438,6 +1470,8 @@ def render_script_results(selected_service: str, user_email: str) -> None:
     st.markdown(msg)
     if only_agree:
         st.caption("「判定に同意」だけの場合は、保存する内容がありません（学習に使うのは「同意しない」のみです）。")
+    elif S["input_count"] == 0 and not entry:
+        st.caption("保存するには、要修正の項目で「同意しない」（理由つき）を選ぶか、問題なしの項目で「見逃しとして報告」を入力してください。")
     can_save = is_dirty
     confirm_key = "fb_confirm_" + run_id
     if st.button("保存済み" if is_saved else "フィードバックを保存", type="primary", disabled=not can_save, key="fb_open_" + run_id):
