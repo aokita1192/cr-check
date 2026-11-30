@@ -33,10 +33,10 @@ st.set_page_config(page_title="台本チェック", page_icon="🤖", layout="wi
 # ─── CSS ─────────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&display=swap');
 
 html, body, [class*="css"] {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-family: 'Inter', 'Noto Sans JP', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
 }
 .stApp { background-color: #F1F5F9; }
 .main .block-container { padding: 1.5rem 2rem 4rem; max-width: 1400px; }
@@ -86,6 +86,18 @@ button[kind="secondary"], [data-testid="baseButton-secondary"] {
     border-radius: 8px !important; color: #374151 !important; font-weight: 500 !important;
 }
 button[kind="secondary"]:hover { border-color: #3B82F6 !important; color: #3B82F6 !important; }
+
+/* タブをヘッダー風に */
+[data-baseweb="tab-list"] { gap: 4px; border-bottom: 1px solid #E2E8F0; }
+[data-baseweb="tab"] { height: 44px; padding: 0 16px; font-weight: 600; color: #64748B; }
+[data-baseweb="tab"][aria-selected="true"] { color: #2563EB; }
+[data-baseweb="tab-highlight"] { background-color: #2563EB !important; height: 3px; }
+/* 下部固定の操作バー */
+.st-key-action_bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 99; background: #fff;
+    border-top: 1px solid #E2E8F0; padding: .6rem 2rem; box-shadow: 0 -4px 16px rgba(15,23,42,.06); }
+body:has([data-testid="stSidebar"][aria-expanded="true"]) .st-key-action_bar { left: 21rem; }
+.ab-msg { font-size: .85rem; color: #475569; } .ab-msg.warn { color: #B42318; } .ab-msg.ok { color: #0E6F4F; }
+.ab-link { font-size: .85rem; color: #2563EB; text-decoration: none; font-weight: 600; }
 
 [data-testid="stDataEditor"] {
     border-radius: 10px !important; border: 1.5px solid #E2E8F0 !important;
@@ -1447,37 +1459,47 @@ def render_script_results(selected_service: str, user_email: str) -> None:
                 "AIの出力（解析不可の場合）": f.raw if f and f.kind == "raw" else "",
                 "担当者の判断": judge if fi == 0 else "", "担当者メモ": memo if fi == 0 else "",
             })
-    st.divider()
-    cc1, cc2 = st.columns([1, 1])
-    with cc1:
-        with st.expander("指摘をまとめてコピー"):
-            st.code("\n".join(lines) if lines else "指摘はありません。", language=None)
-    with cc2:
-        st.download_button("CSVでダウンロード", pd.DataFrame(csv_rows).to_csv(index=False).encode("utf-8-sig"),
-                           file_name=f"script_check_{datetime.utcnow():%Y%m%d_%H%M}.csv", mime="text/csv", use_container_width=True)
-
-    # ── 保存 ──
-    if not FEEDBACK_ENABLED:
-        return
-    msg = f"フィードバック入力済み：**{S['input_count']}件**"
-    if S["error_count"]:
-        err_nos_fb = [f"No.{n}" for n in sorted(fb_statuses) if fbl.validate_item(fb_statuses[n], fb.get(n) or {})]
-        msg += f"　　:red[未入力の項目が{S['error_count']}件あります（{'、'.join(err_nos_fb)}）。入力すると保存できます]"
-    elif is_saved:
-        msg += f"　　:green[保存済み（{entry['at']} UTC）]"
-    elif is_dirty:
-        msg += "　　未保存の変更があります"
-    st.markdown(msg)
-    if only_agree:
-        st.caption("「判定に同意」だけの場合は、保存する内容がありません（学習に使うのは「同意しない」のみです）。")
-    elif S["input_count"] == 0 and not entry:
-        st.caption("保存するには、要修正の項目で「同意しない」（理由つき）を選ぶか、問題なしの項目で「見逃しとして報告」を入力してください。")
-    can_save = is_dirty
+    # ── 保存の状態 ──
+    can_save = FEEDBACK_ENABLED and is_dirty
     confirm_key = "fb_confirm_" + run_id
-    if st.button("保存済み" if is_saved else "フィードバックを保存", type="primary", disabled=not can_save, key="fb_open_" + run_id):
-        st.session_state[confirm_key] = True
-        st.rerun()
-    if st.session_state.get(confirm_key) and can_save:
+    msg, tone = "", ""
+    if FEEDBACK_ENABLED:
+        msg = f"フィードバック入力済み {S['input_count']}件"
+        if S["error_count"]:
+            err_nos_fb = [f"No.{n}" for n in sorted(fb_statuses) if fbl.validate_item(fb_statuses[n], fb.get(n) or {})]
+            msg += f"　未入力の項目が{S['error_count']}件あります（{'、'.join(err_nos_fb)}）。入力すると保存できます"
+            tone = "warn"
+        elif is_saved:
+            msg += f"　保存済み（{entry['at']} UTC）"
+            tone = "ok"
+        elif is_dirty:
+            msg += "　未保存の変更があります"
+        elif only_agree:
+            msg += "　「判定に同意」だけの場合は保存する内容がありません"
+        elif S["input_count"] == 0 and not entry:
+            msg = "保存するには、「同意しない」（理由つき）か「見逃しとして報告」を入力してください"
+
+    # ── 画面下部に固定する操作バー ──
+    st.markdown("<div style='height:5rem;'></div>", unsafe_allow_html=True)
+    with st.container(key="action_bar"):
+        c_msg, c_back, c_again, c_copy, c_csv, c_save = st.columns([4, 1.3, 1.5, 1.4, 1.6, 1.8], vertical_alignment="center")
+        c_msg.markdown(f"<span class='ab-msg {tone}'>{msg}</span>", unsafe_allow_html=True)
+        c_back.markdown("<a class='ab-link' href='#top-anchor' target='_self'>↑ 入力に戻る</a>", unsafe_allow_html=True)
+        if c_again.button("もう一度チェック", key="btn_again_" + run_id, use_container_width=True):
+            st.session_state["rerun_check"] = True
+            st.rerun()
+        with c_copy.popover("コピー", use_container_width=True):
+            st.code("\n".join(lines) if lines else "指摘はありません。", language=None)
+        c_csv.download_button("CSV", pd.DataFrame(csv_rows).to_csv(index=False).encode("utf-8-sig"),
+                              file_name=f"script_check_{datetime.utcnow():%Y%m%d_%H%M}.csv", mime="text/csv", use_container_width=True)
+        if FEEDBACK_ENABLED:
+            if c_save.button("保存済み" if is_saved else "フィードバックを保存", type="primary", disabled=not can_save,
+                             key="fb_open_" + run_id, use_container_width=True):
+                st.session_state[confirm_key] = True
+                st.rerun()
+
+    # ── 保存の確認（通常の流れの中に表示） ──
+    if FEEDBACK_ENABLED and st.session_state.get(confirm_key) and can_save:
         with st.container(border=True):
             st.markdown("**フィードバックを保存しますか？**")
             st.caption("保存した内容は、次回以降のAI審査に反映されます（全担当者共通）。")
@@ -1825,6 +1847,7 @@ else:
 
 # ─── メインタブ ───────────────────────────────────────────────────────────────
 with tab_main:
+    st.markdown("<div id='top-anchor'></div>", unsafe_allow_html=True)
     st.markdown("""
     <div style="margin-bottom:0.5rem;">
       <span style="font-size:1.6rem;font-weight:700;color:#0F172A;">🤖 台本チェック</span>
@@ -1970,7 +1993,7 @@ with tab_main:
     st.divider()
     _btn_col, _reset_col, _ = st.columns([2, 1.5, 3])
     with _btn_col:
-        run_button = st.button("🚀 AIチェックを実行", type="primary", use_container_width=True)
+        run_button = st.button("🚀 AIチェックを実行", type="primary", use_container_width=True) or st.session_state.pop("rerun_check", False)
     with _reset_col:
         if st.button("🗑️ セリフをすべてリセット", use_container_width=True, key="btn_reset_all"):
             st.session_state[_base_key] = pd.DataFrame({"セリフ": [""] * 10, "注釈": [""] * 10})
