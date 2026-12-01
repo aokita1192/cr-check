@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ArrowLeft, Check, ClipboardList, FileText, Home, Loader2, RefreshCw, Sparkles } from 'lucide-react'
 import UserMenu from '@/components/UserMenu'
-import ArticleBody, { type Mark } from '@/components/article/ArticleBody'
+import ArticleBody, { type Mark, type RegionMark } from '@/components/article/ArticleBody'
 import CommentCard from '@/components/article/CommentCard'
 import ProgressDialog from '@/components/article/ProgressDialog'
 import { locateSegments } from '@/lib/article/anchor'
@@ -68,9 +68,14 @@ export default function ComparePage() {
   }, [before, comments, pmap])
 
   const leftMarks: Mark[] = useMemo(() => comments.flatMap(c => {
+    // 四角形の指摘は、文章に下線を引かず、左の余白のピンと枠だけで示す
+    if (c.anchor.region) return [{ id: c.id, number: numbers.get(c.id)!, source: c.source, paragraphId: c.anchor.region.paragraphId, start: 0, end: 0, first: true }]
     const segs = locs.get(c.id)?.before
     return (segs ?? []).map((l, i) => ({ id: c.id, number: numbers.get(c.id)!, source: c.source, paragraphId: l.paragraphId, start: l.start, end: l.end, first: i === 0 }))
   }), [comments, locs, numbers])
+
+  const leftRegions: RegionMark[] = useMemo(() => comments.flatMap(c =>
+    c.anchor.region ? [{ id: c.id, number: numbers.get(c.id)!, source: c.source, region: c.anchor.region }] : []), [comments, numbers])
 
   // 右の記事：指摘位置の状態ピン（段落の先頭に出す）。同じ段落に複数あれば順に並べる
   const rightMarks: Mark[] = useMemo(() => comments.flatMap(c => {
@@ -195,7 +200,7 @@ export default function ComparePage() {
               <span className="font-mono text-xs text-[#8F95A3] whitespace-nowrap shrink-0">{fmtDate(before.fetchedAt)}<span className="hidden min-[1360px]:inline"> 保存</span></span>
             </div>
             <div ref={leftRef} onScroll={() => syncFrom('l')} className="flex-1 min-h-0 overflow-y-auto bg-white" data-testid="scroll-before">
-              <ArticleBody html={before.html} marks={leftMarks} selectedId={selectedId} flashId={flashId} badges="both" compact className="px-6 py-5" />
+              <ArticleBody html={before.html} marks={leftMarks} regions={leftRegions} selectedId={selectedId} flashId={flashId} badges="both" compact className="px-6 py-5" />
             </div>
           </section>
           <section className="flex-1 min-w-0 flex flex-col" aria-label="修正後">

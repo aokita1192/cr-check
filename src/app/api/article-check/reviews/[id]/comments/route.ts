@@ -14,6 +14,9 @@ export async function POST(req: NextRequest, { params }: Ctx<{ id: string }>) {
       segments: (Array.isArray(b.segments) ? b.segments : []).map((s: Record<string, unknown>) => ({
         paragraphId: String(s.paragraphId ?? ''), start: Number(s.start), end: Number(s.end),
       })),
+      region: b.region && typeof b.region === 'object'
+        ? { paragraphId: String(b.region.paragraphId ?? ''), x: Number(b.region.x), w: Number(b.region.w), dy: Number(b.region.dy), h: Number(b.region.h) }
+        : undefined,
     })
     return NextResponse.json({ comment: c }, { status: 201 })
   } catch (e) { return fail(e) }

@@ -6,24 +6,18 @@ const OUT = path.resolve(__dirname, '../../verification')
 const shot = (page: Page, name: string) => page.screenshot({ path: path.join(OUT, `${name}.png`) })
 const URL_ = 'https://halesee-hikkoshi.jp/howto/closet-mitsumori'
 
-async function selectText(page: Page, needle: string) {
-  await page.evaluate(n => {
-    const root = document.querySelector('[data-testid=article-body]')!
-    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-    for (let t = w.nextNode(); t; t = w.nextNode()) {
-      const i = (t as Text).data.indexOf(n)
-      if (i >= 0) {
-        const r = document.createRange(); r.setStart(t, i); r.setEnd(t, i + n.length)
-        const s = getSelection()!; s.removeAllRanges(); s.addRange(r)
-        root.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); return
-      }
-    }
-    throw new Error('not found: ' + n)
-  }, needle)
+// 四角形で囲む：対象の段落をドラッグする（範囲選択はオンにしておく）
+async function dragOver(page: Page, needle: string) {
+  const el = page.locator('[data-testid=article-body] [data-pid]', { hasText: needle }).first()
+  await el.evaluate(e => e.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(200)
+  const b = (await el.boundingBox())!
+  await page.mouse.move(b.x + 6, b.y + 2); await page.mouse.down()
+  await page.mouse.move(b.x + b.width - 6, b.y + b.height - 2, { steps: 6 }); await page.mouse.up()
 }
 async function addHuman(page: Page, quote: string, text: string) {
   await page.getByRole('button', { name: '範囲選択', exact: true }).click()
-  await selectText(page, quote)
+  await dragOver(page, quote)
   await page.locator('#draft-text').fill(text)
   await page.getByRole('button', { name: 'コメントを追加' }).click()
   await expect(page.getByTestId('draft')).toHaveCount(0)
@@ -61,13 +55,13 @@ test('記事チェック 通し検証', async ({ page }) => {
   // 人のコメント2件
   await addHuman(page, '78.0%', '調査の注釈が必要です。\n↓\n※HALESEE引越し見積もり調べ（2026年10月、n=200）')
   await addHuman(page, '最大10社', '注釈必要です。\n↓\n※エリアにより異なる')
-  await page.getByTestId('article-scroll').evaluate(e => e.scrollTo(0, 0))
+  await expect(page.locator('[data-testid=article-body] .rgn')).toHaveCount(2)
   await page.getByTestId('article-scroll').evaluate(e => e.scrollTo(0, 380))
   await shot(page, '10_review_initial')
 
   // 範囲選択：空のときは追加できない／段落をまたぐとエラー
   await page.getByRole('button', { name: '範囲選択', exact: true }).click()
-  await selectText(page, '見られたくないものは')
+  await dragOver(page, 'とはいえ、収納の中に')
   await expect(page.getByRole('button', { name: 'コメントを追加' })).toBeDisabled()
   await shot(page, '11_review_range_select')
   await page.locator('#draft-text').fill('例：確認用の指摘です。')

@@ -126,6 +126,36 @@ describe('固定データ（md 5-3）の通し', () => {
   })
 })
 
+describe('四角形の指摘', () => {
+  beforeEach(() => setup())
+  it('かかった段落の全文を記録し、位置の特定は段落の範囲で行う', async () => {
+    const ps = paragraphs()
+    const i = ps.findIndex(p => p.text.includes('78.0%'))
+    const region = { paragraphId: ps[i].id, x: 0.1, w: 0.5, dy: -4, h: 60 }
+    const c = await addHumanComment(deps, { reviewId, user: 'aokita', text: '四角で囲みました', region, segments: [{ paragraphId: ps[i].id, start: 3, end: 5 }, { paragraphId: ps[i + 1].id, start: 0, end: 1 }] })
+    expect(c.anchor.region).toEqual(region)
+    // 範囲は無視して全文
+    expect(c.anchor.segments!.map(s => s.text)).toEqual([ps[i].text, ps[i + 1].text])
+    const { locateSegments } = await import('../anchor')
+    expect(locateSegments(ps, c.quote, c.anchor)!.map(l => l.paragraphId)).toEqual([ps[i].id, ps[i + 1].id])
+    // 本文が変わっても、段落が残っていれば四角形の指摘は位置を特定できる（探し直し）
+    const changed = ps.map(p => (p.id === ps[i].id ? { ...p, text: p.text + '※追記' } : p))
+    expect(locateSegments(changed, c.quote, c.anchor)).not.toBeNull()
+  })
+  it('文章にかからない（画像など）ときは「範囲指定」になる', async () => {
+    const ps = paragraphs()
+    const c = await addHumanComment(deps, { reviewId, user: 'a', text: '画像の指摘', region: { paragraphId: ps[0].id, x: 0, w: 1, dy: 20, h: 100 }, segments: [{ paragraphId: ps[0].id, start: 0, end: 0 }] })
+    expect(c.anchor.segments![0].text).toBe(ps[0].text)
+    expect(c.quote.length).toBeGreaterThan(0)
+  })
+  it('不正な四角形は拒否する', async () => {
+    const ps = paragraphs()
+    const seg = [{ paragraphId: ps[0].id, start: 0, end: 1 }]
+    for (const region of [{ paragraphId: ps[0].id, x: 0, w: 0, dy: 0, h: 10 }, { paragraphId: ps[0].id, x: 0, w: 0.5, dy: 0, h: 0 }, { paragraphId: 'zzz', x: 0, w: 0.5, dy: 0, h: 10 }, { paragraphId: ps[0].id, x: 0.8, w: 0.9, dy: 0, h: 10 }, { paragraphId: ps[0].id, x: NaN, w: 0.5, dy: 0, h: 10 }])
+      await expect(addHumanComment(deps, { reviewId, user: 'a', text: 'x', segments: seg, region })).rejects.toThrow()
+  })
+})
+
 describe('段落をまたぐ指摘', () => {
   beforeEach(() => setup())
   it('複数の段落にまたがる範囲を1つのコメントとして保存し、位置を特定できる', async () => {

@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ClipboardList, Check, Columns2, Copy, FileText, Home, Loader2, ScanLine, Sparkles } from 'lucide-react'
 import UserMenu from '@/components/UserMenu'
-import ArticleBody, { type Mark, type Selection1 } from '@/components/article/ArticleBody'
+import ArticleBody, { type Mark, type RegionMark, type Selection1 } from '@/components/article/ArticleBody'
 import CommentCard from '@/components/article/CommentCard'
 import ProgressDialog from '@/components/article/ProgressDialog'
 import AiResultDialog from '@/components/article/AiResultDialog'
@@ -76,7 +76,10 @@ export default function ArticleReviewPage() {
     if (data) for (const c of comments) m.set(c.id, locateSegments(data.first.paragraphs, c.quote, c.anchor))
     return m
   }, [data, comments])
-  const marks: Mark[] = useMemo(() => comments.flatMap(c => {
+  // 四角形の指摘は枠で、AIの指摘（と旧形式の文字の指摘）は下線で表示する
+  const regions: RegionMark[] = useMemo(() => comments.flatMap(c =>
+    c.anchor.region ? [{ id: c.id, number: numbers.get(c.id)!, source: c.source, region: c.anchor.region }] : []), [comments, numbers])
+  const marks: Mark[] = useMemo(() => comments.filter(c => !c.anchor.region).flatMap(c => {
     const segs = located.get(c.id)
     return (segs ?? []).map((l, i) => ({ id: c.id, number: numbers.get(c.id)!, source: c.source, paragraphId: l.paragraphId, start: l.start, end: l.end, first: i === 0 }))
   }), [comments, located, numbers])
@@ -86,7 +89,7 @@ export default function ArticleReviewPage() {
     setFlashId(cid)
     setTimeout(() => setFlashId(f => (f === cid ? null : f)), 2000)
     requestAnimationFrame(() => {
-      articleRef.current?.querySelector(`mark[data-cid="${CSS.escape(cid)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      articleRef.current?.querySelector(`mark[data-cid="${CSS.escape(cid)}"], .rgn[data-cid="${CSS.escape(cid)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
       if (scrollCard) document.querySelector(`[data-testid="comment-card"][data-cid="${CSS.escape(cid)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
     })
   }, [])
@@ -97,7 +100,7 @@ export default function ArticleReviewPage() {
     if (!draft || !draftText.trim()) return
     try {
       const { comment } = await api<{ comment: Comment }>(`/api/article-check/reviews/${id}/comments`, {
-        method: 'POST', body: JSON.stringify({ text: draftText, segments: draft.segments.map(({ paragraphId, start, end }) => ({ paragraphId, start, end })) }),
+        method: 'POST', body: JSON.stringify({ text: draftText, segments: draft.segments.map(({ paragraphId, start, end }) => ({ paragraphId, start, end })), region: draft.region }),
       })
       setDraft(null); setDraftText(''); setSelectMode(false)
       await reload()
@@ -182,16 +185,16 @@ export default function ArticleReviewPage() {
       <div className="flex-1 min-h-0 flex">
         <div className="flex-1 min-w-0 flex flex-col relative">
           <div className="flex-1 min-h-0 overflow-y-auto bg-[#E9ECEF]" data-testid="article-scroll">
-            {selectMode && !draft && <div className="sticky top-4 z-10 flex justify-center pointer-events-none"><span className="h-8 px-3.5 rounded-full bg-[#2B2100] border border-[#FFB020] text-[#FFB020] text-[13px] font-bold inline-flex items-center">ドラッグして指摘箇所を選択</span></div>}
+            {selectMode && !draft && <div className="sticky top-4 z-10 flex justify-center pointer-events-none"><span className="h-8 px-3.5 rounded-full bg-[#2B2100] border border-[#FFB020] text-[#FFB020] text-[13px] font-bold inline-flex items-center">ドラッグして指摘エリアを囲む</span></div>}
             <div ref={articleRef} className="max-w-[1000px] mx-auto bg-white min-h-full px-10 py-10">
-              <ArticleBody html={data.first.html} marks={marks} selectMode={selectMode} onSelect={onSelect} selectedId={selectedId} flashId={flashId} badges="inline" />
+              <ArticleBody html={data.first.html} marks={marks} regions={regions} selectMode={selectMode} onSelect={onSelect} selectedId={selectedId} flashId={flashId} badges="inline" />
             </div>
           </div>
           {(toast || hint) && (
             <div role="status" className={`absolute left-1/2 -translate-x-1/2 bottom-[88px] px-5 h-10 rounded-full inline-flex items-center text-sm font-bold shadow-xl ${hint ? 'bg-[#3A1414] text-[#FFB4B4] border border-[#FF8A8A]/50' : 'bg-[#F1F3F5] text-[#16181D]'}`}>{hint ?? toast}</div>
           )}
           <div className="h-16 shrink-0 px-6 flex items-center gap-2.5 border-t border-[#2A2E37] bg-[#0E0F13]">
-            <p className="text-[13px] text-[#B4B9C4] mr-auto">{selectMode ? '記事の文章をドラッグして、指摘箇所を選んでください' : '「範囲選択」をオンにして、記事の文章をドラッグすると指摘箇所を指定できます'}</p>
+            <p className="text-[13px] text-[#B4B9C4] mr-auto">{selectMode ? '記事の上をドラッグして、指摘エリアを四角形で囲んでください' : '「範囲選択」をオンにして、記事の上をドラッグすると指摘エリアを指定できます'}</p>
             {hasFindings && (
               <button type="button" onClick={() => setPopup({})} className={`h-11 px-4 rounded-lg border border-[#6F4CFF] bg-[#6F4CFF]/10 text-[#C3B6FF] text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap hover:bg-[#6F4CFF]/20 ${FOCUS}`}>
                 <Sparkles className="w-4 h-4" aria-hidden />AI判定の結果<span className="min-w-6 h-6 px-1.5 rounded-full bg-[#6F4CFF] text-white text-xs inline-flex items-center justify-center">{findings.length}</span>
@@ -219,7 +222,7 @@ export default function ArticleReviewPage() {
             )}
             {draft && (
               <div className="p-3.5 rounded-xl border border-[#FFB020] bg-[#FFB020]/[.06] flex flex-col gap-2.5" data-testid="draft">
-                <p className="text-sm text-[#B4B9C4]">選んだ範囲にコメント</p>
+                <p className="text-sm text-[#B4B9C4]">囲んだ範囲にコメント</p>
                 <p className="pl-3 border-l-[3px] border-[#FFB020] text-sm whitespace-pre-line line-clamp-4">「{draft.quote}」</p>
                 <label htmlFor="draft-text" className="text-sm text-[#B4B9C4]">指摘内容</label>
                 <textarea id="draft-text" autoFocus rows={3} value={draftText} onChange={e => setDraftText(e.target.value)} placeholder="例：注釈が必要です。"

@@ -15,13 +15,22 @@ export type Mark = {
   first?: boolean
 }
 
-/** 選んだ範囲。段落をまたぐ場合は、段落ごとの範囲を先頭から順に持つ。 */
-export type Selection1 = { segments: { paragraphId: string; start: number; end: number; text: string }[]; quote: string }
+/** 四角形で囲んだ範囲。かかった段落（文章にかからなければ最も近い段落）と、四角形の位置を持つ。 */
+export type Selection1 = {
+  segments: { paragraphId: string; start: number; end: number; text: string }[]
+  quote: string
+  region: { paragraphId: string; x: number; w: number; dy: number; h: number }
+}
+
+/** 記事の上に残す四角形（人のコメント） */
+export type RegionMark = { id: string; number: number; source: 'human' | 'ai'; region: Selection1['region'] }
 
 type Props = {
   html: string
   marks: Mark[]
-  /** 範囲選択モード */
+  /** 四角形の指摘 */
+  regions?: RegionMark[]
+  /** 範囲選択モード（ドラッグで四角形を描く） */
   selectMode?: boolean
   onSelect?: (s: Selection1) => void
   selectedId?: string | null
@@ -53,7 +62,8 @@ export function paragraphText(para: Element): string {
   return textNodes(para).map(t => t.data).join('')
 }
 
-function offsetIn(para: Element, node: Node, off: number): number {
+/** 文字の範囲選択は使わなくなったが、オフセット計算の補助として残す */
+export function offsetIn(para: Element, node: Node, off: number): number {
   let acc = 0
   for (const t of textNodes(para)) {
     if (t === node) return acc + off
@@ -142,35 +152,100 @@ export default function ArticleBody(p: Props) {
         el.prepend(pin)
       }
     }
-  }, [p.html, p.marks, p.badges, p.diff, p.selectedId, p.flashId, p.highlight, p.highlightParagraphId])
 
-  // 範囲選択
+    // 四角形の指摘：基準の段落の子として置く（画像の読み込みなどで縦にずれても、段落についていく）
+    const rootRect = root.getBoundingClientRect()
+    for (const r of p.regions ?? []) {
+      const el = para(r.region.paragraphId)
+      if (!el) continue
+      el.style.position = 'relative'
+      const pr = el.getBoundingClientRect()
+      const box = document.createElement('div')
+      box.dataset.ignore = '1'
+      box.dataset.cid = r.id
+      box.className = `rgn${p.selectedId === r.id ? ' sel' : ''}${p.flashId === r.id ? ' flash' : ''}`
+      box.style.left = `${r.region.x * rootRect.width - (pr.left - rootRect.left)}px`
+      box.style.top = `${r.region.dy}px`
+      box.style.width = `${r.region.w * rootRect.width}px`
+      box.style.height = `${r.region.h}px`
+      const b = document.createElement('span')
+      b.className = 'rgnb'
+      b.dataset.ignore = '1'
+      b.textContent = String(r.number)
+      box.appendChild(b)
+      el.appendChild(box)
+    }
+  }, [p.html, p.marks, p.regions, p.badges, p.diff, p.selectedId, p.flashId, p.highlight, p.highlightParagraphId])
+
+  // 範囲選択：ドラッグで四角形を描く
   useEffect(() => {
     const root = ref.current
     if (!root || !p.selectMode) return
-    const onUp = () => {
-      const sel = window.getSelection()
-      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return
-      const range = sel.getRangeAt(0)
-      if (!root.contains(range.commonAncestorContainer)) return
-      // 範囲にかかる段落を文書順にたどり、段落ごとの範囲を作る（段落をまたいでもよい）
-      const segments: Selection1['segments'] = []
-      for (const el of root.querySelectorAll<HTMLElement>('[data-pid]')) {
-        if (!range.intersectsNode(el)) continue
-        const text = paragraphText(el)
-        let s = 0, e = text.length
-        if (el.contains(range.startContainer)) s = offsetIn(el, range.startContainer, range.startOffset)
-        if (el.contains(range.endContainer)) e = offsetIn(el, range.endContainer, range.endOffset)
-        while (s < e && /\s/.test(text[s])) s++
-        while (e > s && /\s/.test(text[e - 1])) e--
-        if (e > s) segments.push({ paragraphId: el.dataset.pid!, start: s, end: e, text: text.slice(s, e) })
-      }
-      if (!segments.length) return
-      sel.removeAllRanges()
-      p.onSelect?.({ segments, quote: segments.map(x => x.text).join('\n') })
+    let start: { x: number; y: number } | null = null
+    let band: HTMLDivElement | null = null
+    const place = (x: number, y: number) => {
+      if (!start || !band) return
+      const rr = root.getBoundingClientRect()
+      band.style.left = `${Math.min(start.x, x) - rr.left}px`
+      band.style.top = `${Math.min(start.y, y) - rr.top}px`
+      band.style.width = `${Math.abs(x - start.x)}px`
+      band.style.height = `${Math.abs(y - start.y)}px`
     }
-    root.addEventListener('mouseup', onUp)
-    return () => root.removeEventListener('mouseup', onUp)
+    const onDown = (e: MouseEvent) => {
+      if (e.button !== 0) return
+      e.preventDefault() // 文字の選択を始めない
+      start = { x: e.clientX, y: e.clientY }
+      band = document.createElement('div')
+      band.className = 'rband'
+      band.dataset.ignore = '1'
+      root.appendChild(band)
+      place(e.clientX, e.clientY)
+    }
+    const onMove = (e: MouseEvent) => place(e.clientX, e.clientY)
+    const onUp = (e: MouseEvent) => {
+      if (!start || !band) return
+      const x1 = Math.min(start.x, e.clientX), x2 = Math.max(start.x, e.clientX)
+      const y1 = Math.min(start.y, e.clientY), y2 = Math.max(start.y, e.clientY)
+      band.remove(); band = null; start = null
+      if (x2 - x1 < 8 || y2 - y1 < 8) return // クリックだけでは作らない
+      const rr = root.getBoundingClientRect()
+      const paras = [...root.querySelectorAll<HTMLElement>('[data-pid]')]
+      const hit = paras.filter(el => {
+        const r = el.getBoundingClientRect()
+        return r.right > x1 && r.left < x2 && r.bottom > y1 && r.top < y2
+      })
+      // 文章にかからない（画像など）ときは、四角形の中心にいちばん近い段落を基準にする
+      let base: HTMLElement | undefined = hit[0]
+      let use = hit
+      if (!base) {
+        const cy = (y1 + y2) / 2
+        base = paras.reduce<HTMLElement | undefined>((best, el) => {
+          const r = el.getBoundingClientRect()
+          const d = cy < r.top ? r.top - cy : cy > r.bottom ? cy - r.bottom : 0
+          const bd = best ? (() => { const br = best.getBoundingClientRect(); return cy < br.top ? br.top - cy : cy > br.bottom ? cy - br.bottom : 0 })() : Infinity
+          return d < bd ? el : best
+        }, undefined)
+        use = base ? [base] : []
+      }
+      if (!base) return
+      const segments = use.map(el => { const t = paragraphText(el); return { paragraphId: el.dataset.pid!, start: 0, end: t.length, text: t } }).filter(sg => sg.end > 0)
+      if (!segments.length) return
+      const br = base.getBoundingClientRect()
+      p.onSelect?.({
+        segments,
+        quote: hit.length ? segments.map(sg => sg.text.trim()).join('\n') : '（範囲指定）',
+        region: { paragraphId: base.dataset.pid!, x: (x1 - rr.left) / rr.width, w: (x2 - x1) / rr.width, dy: y1 - br.top, h: y2 - y1 },
+      })
+    }
+    root.addEventListener('mousedown', onDown)
+    document.addEventListener('mousemove', onMove)
+    document.addEventListener('mouseup', onUp)
+    return () => {
+      root.removeEventListener('mousedown', onDown)
+      document.removeEventListener('mousemove', onMove)
+      document.removeEventListener('mouseup', onUp)
+      root.querySelectorAll('.rband').forEach(x => x.remove())
+    }
   }, [p.selectMode, p.onSelect])
 
   return (

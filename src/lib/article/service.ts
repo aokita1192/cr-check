@@ -6,7 +6,7 @@ import { getRegulations, RegulationError } from './regulations'
 import { htmlToSnapshotParts } from './sanitize'
 import type { ArticleStore } from './store'
 import { applyFixCheck, toggleManual } from './transitions'
-import type { AiFinding, AiRun, Comment, RegulationKind, Review, Snapshot } from './types'
+import type { AiFinding, AiRun, Comment, RegulationKind, Region, Review, Snapshot } from './types'
 
 export type Deps = {
   store: ArticleStore
@@ -46,7 +46,11 @@ export class ServiceError extends Error {
 
 /** 指摘箇所は、段落をまたいでも選べる（段落ごとの範囲を先頭から順に受け取る）。 */
 export async function addHumanComment(d: Deps, p: {
-  reviewId: string; user: string; text: string; segments: { paragraphId: string; start: number; end: number }[]
+  reviewId: string; user: string; text: string
+  /** 四角形で囲んだ範囲にかかる段落（先頭から順）。文章にかからない場合は、いちばん近い段落 */
+  segments: { paragraphId: string; start: number; end: number }[]
+  /** 四角形の位置。あれば四角形の指摘、無ければ文字の範囲の指摘（旧形式） */
+  region?: Region
 }): Promise<Comment> {
   const text = p.text.trim()
   if (!text) throw new ServiceError('指摘内容を入力してください')
@@ -55,13 +59,24 @@ export async function addHumanComment(d: Deps, p: {
   const segs: { paragraphId: string; start: number; end: number; text: string }[] = []
   for (const s of p.segments) {
     const para = first?.paragraphs.find(x => x.id === s.paragraphId)
-    if (!para || !(s.start >= 0 && s.end > s.start && s.end <= para.text.length)) throw new ServiceError('指摘箇所が記事の本文と一致しません')
-    segs.push({ paragraphId: para.id, start: s.start, end: s.end, text: para.text.slice(s.start, s.end) })
+    if (!para) throw new ServiceError('指摘箇所が記事の本文と一致しません')
+    // 四角形の指摘は、かかった段落の全文を記録する（範囲は無視）
+    const [st, en] = p.region ? [0, para.text.length] : [s.start, s.end]
+    if (!(st >= 0 && en > st && en <= para.text.length)) throw new ServiceError('指摘箇所が記事の本文と一致しません')
+    segs.push({ paragraphId: para.id, start: st, end: en, text: para.text.slice(st, en) })
   }
   const para0 = first!.paragraphs.find(x => x.id === segs[0].paragraphId)!
-  const quote = segs.map(s => s.text).join('\n')
+  let quote = segs.map(s => s.text.trim()).filter(Boolean).join('\n')
   const anchor = buildAnchor(para0.id, para0.text, segs[0].start, segs[0].text)
-  if (segs.length > 1) anchor.segments = segs
+  if (p.region) {
+    const r = p.region
+    const ok = [r.x, r.w, r.dy, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0 && r.x > -0.01 && r.x + r.w < 1.02
+    if (!ok || !first!.paragraphs.some(x => x.id === r.paragraphId)) throw new ServiceError('指摘箇所が記事の本文と一致しません')
+    anchor.region = { paragraphId: r.paragraphId, x: r.x, w: r.w, dy: r.dy, h: r.h }
+    anchor.segments = segs
+    // 文章にかかった場合は、その先頭だけを「指摘した文字列」として見せる。画像などでは「範囲指定」
+    quote = quote ? (quote.length > 120 ? `${quote.slice(0, 120)}…` : quote) : '（範囲指定）'
+  } else if (segs.length > 1) anchor.segments = segs
   const c: Comment = {
     id: idOf(d), reviewId: p.reviewId, source: 'human', text, quote,
     anchor, status: 'open', createdBy: p.user, createdAt: nowOf(d),

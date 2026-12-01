@@ -78,12 +78,13 @@ export function locate(paragraphs: Paragraph[], quote: string, anchor: Anchor): 
  * どれか1つでも見つからなければ null（位置を特定できない）。
  */
 export function locateSegments(paragraphs: Paragraph[], quote: string, anchor: Anchor): Locate[] | null {
-  if (!anchor.segments || anchor.segments.length <= 1) {
+  // 四角形の指摘は quote が本文と一致しないことがあるため、必ず段落の範囲（segments）で探す
+  if (!anchor.region && (!anchor.segments || anchor.segments.length <= 1)) {
     const l = locate(paragraphs, quote, anchor)
     return l ? [l] : null
   }
   const out: Locate[] = []
-  for (const seg of anchor.segments) {
+  for (const seg of anchor.segments ?? []) {
     const p = paragraphs.find(x => x.id === seg.paragraphId)
     if (p && p.text.slice(seg.start, seg.end) === seg.text) { out.push({ paragraphId: p.id, start: seg.start, end: seg.end }); continue }
     const l = locate(paragraphs, seg.text, { paragraphId: seg.paragraphId, before: '', after: '', start: seg.start })

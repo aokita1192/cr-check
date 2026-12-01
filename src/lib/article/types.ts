@@ -33,7 +33,12 @@ export type Anchor = {
   start: number
   /** 複数の段落にまたがる指摘のとき（先頭から順）。1段落だけなら無し */
   segments?: { paragraphId: string; start: number; end: number; text: string }[]
+  /** 四角形で囲んだ指摘。記事上の位置は、基準の段落からの相対で持つ */
+  region?: Region
 }
+
+/** x・w は記事の表示幅に対する比率、dy・h は基準の段落の上端からのピクセル（dy は負もありうる） */
+export type Region = { paragraphId: string; x: number; w: number; dy: number; h: number }
 
 export type Comment = {
   id: string

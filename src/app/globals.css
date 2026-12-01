@@ -144,8 +144,7 @@
 .article-view.compact { font-size: 13px; line-height: 1.9; }
 .article-view.compact h1 { font-size: 22px; }
 .article-view.compact h2 { font-size: 17px; }
-.article-view.select-mode { cursor: text; user-select: text; }
-.article-view.select-mode ::selection { background: rgba(255,176,32,.45); }
+.article-view.select-mode { cursor: crosshair; user-select: none; }
 .article-view mark.acm { color: inherit; padding: 1px 0; border-radius: 2px; }
 .article-view mark.acm-human { background: rgba(255,176,32,.22); border-bottom: 2px solid #FFB020; }
 .article-view mark.acm-ai { background: rgba(111,76,255,.18); border-bottom: 2px solid #6F4CFF; }
@@ -184,3 +183,11 @@
 .article-view h3 { border-bottom: 2px solid #1f9d55; padding-bottom: 4px; }
 .article-view h4 { font-size: 16px; font-weight: 700; margin: 20px 0 8px; }
 .article-view strong, .article-view b { font-weight: 700; }
+
+/* 四角形の範囲選択 */
+.article-view .rband { position: absolute; z-index: 5; border: 2px dashed #FFB020; background: rgba(255,176,32,.12); border-radius: 4px; pointer-events: none; }
+.article-view .rgn { position: absolute; z-index: 3; border: 2px solid #FFB020; background: rgba(255,176,32,.12); border-radius: 4px; pointer-events: none; box-sizing: border-box; }
+.article-view .rgn .rgnb { position: absolute; left: -2px; top: -12px; width: 22px; height: 22px; border-radius: 9999px; background: #E69A00; color: #1A1200; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }
+.article-view .rgn.sel { border-width: 3px; box-shadow: 0 0 0 2px rgba(255,176,32,.35); background: rgba(255,176,32,.2); }
+.article-view .rgn.flash { animation: rgn-flash .6s ease-in-out 3; }
+@keyframes rgn-flash { 50% { background: rgba(255,176,32,.55); } }
