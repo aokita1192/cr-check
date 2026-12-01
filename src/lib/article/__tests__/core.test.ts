@@ -222,3 +222,18 @@ describe('記事に埋め込まれたCSS', () => {
     expect(paragraphs.map(p => p.text)).toEqual(['無料'])
   })
 })
+
+describe('出力が途中で切れたJSON', () => {
+  it('完全な指摘だけを使い、切れた最後の1件は捨てる', async () => {
+    const { runArticleCheck, salvageArray } = await import('../ai')
+    const ps = [{ id: 'p0', text: '必ず最安の業者が見つかります。No.1の満足度です。' }]
+    const text = '{"findings":[{"quote":"必ず最安","paragraph_id":"p0","regulation_name":"a","reason":"x}にも括弧","suggestion":""},{"quote":"No.1","paragraph_id":"p0","regulation_name":"b","reason":"y","suggestion":""},{"quote":"途中で切'
+    expect(salvageArray(text, 'findings')).toHaveLength(2)
+    const r = await runArticleCheck({ client: { call: async () => text }, regulations: 'x', paragraphs: ps, existing: [], comments: [] })
+    expect(r.findings.map(f => f.quote)).toEqual(['必ず最安', 'No.1'])
+  })
+  it('1件も取れなければ失敗（詳細つき）', async () => {
+    const { runArticleCheck } = await import('../ai')
+    await expect(runArticleCheck({ client: { call: async () => '{"findings":[{"quote":"途中' }, regulations: 'x', paragraphs: [], existing: [], comments: [] })).rejects.toThrow(/invalid json/)
+  })
+})

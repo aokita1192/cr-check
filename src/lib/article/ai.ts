@@ -23,12 +23,14 @@ export function anthropicClient(): AiClient {
       // 既存の他機能と同じく、テキストで返させる。出力はJSONスキーマで固定し、サーバー側で検証する。
       const res = await anthropic.messages.create({
         model: MODEL,
-        max_tokens: 8000,
+        max_tokens: 16000, // 台本チェックと同じ。長い記事で指摘が多くても途中で切れにくくする
         system: `${system}\n\n<JSON形式>\n出力は次のJSONスキーマに合う JSON オブジェクト1つだけにします。前置き・説明・コードブロック記号は書きません。\n${JSON.stringify(schema)}\n</JSON形式>`,
         messages: [{ role: 'user', content: user }],
       }, { signal })
       const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map(b => b.text).join('')
-      if (!text.trim()) throw new AiParseError('empty response')
+      const info = `stop:${res.stop_reason} blocks:${res.content.map(b => b.type).join(',')} out:${res.usage?.output_tokens}`
+      if (res.stop_reason === 'max_tokens') console.warn(`[article-ai] output hit max_tokens (${info})`)
+      if (!text.trim()) throw new AiParseError(`empty response (${info})`)
       return text
     },
   }
@@ -58,7 +60,7 @@ export async function callWithLimits<T>(
 }
 
 function parseFindings(out: unknown): RawFinding[] {
-  const o = typeof out === 'string' ? safeJson(out) : out
+  const o = typeof out === 'string' ? safeJson(out, 'findings') : out
   const arr = (o as { findings?: unknown } | null)?.findings
   if (!Array.isArray(arr)) throw new AiParseError('findings is not an array')
   return arr.map(f => {
@@ -71,10 +73,39 @@ function parseFindings(out: unknown): RawFinding[] {
     }
   })
 }
-function safeJson(s: string): unknown {
+/**
+ * 出力が途中で切れたJSONから、配列（key）の中の「完全な要素」だけを取り出す。
+ * 文字列の中の括弧は数えない。1件も取れなければ null。
+ */
+export function salvageArray(s: string, key: string): unknown[] | null {
+  const k = s.indexOf(`"${key}"`)
+  if (k < 0) return null
+  const start = s.indexOf('[', k)
+  if (start < 0) return null
+  const items: unknown[] = []
+  let depth = 0, inStr = false, esc = false, from = -1
+  for (let i = start + 1; i < s.length; i++) {
+    const c = s[i]
+    if (inStr) { if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') inStr = false; continue }
+    if (c === '"') { inStr = true; continue }
+    if (c === '{') { if (depth === 0) from = i; depth++ }
+    else if (c === '}') {
+      depth--
+      if (depth === 0 && from >= 0) { try { items.push(JSON.parse(s.slice(from, i + 1))) } catch { /* 壊れた要素は捨てる */ } from = -1 }
+    } else if (c === ']' && depth === 0) break
+  }
+  return items.length ? items : null
+}
+
+function safeJson(s: string, key?: string): unknown {
   // コードブロックや前置きが付いても、最初の { から最後の } までを読む
   const i = s.indexOf('{'), j = s.lastIndexOf('}')
-  try { return JSON.parse(i >= 0 && j > i ? s.slice(i, j + 1) : s) } catch { throw new AiParseError('invalid json') }
+  try { return JSON.parse(i >= 0 && j > i ? s.slice(i, j + 1) : s) } catch {
+    // 出力が上限で途中で切れた場合は、完全な要素だけを使う
+    const items = key ? salvageArray(s, key) : null
+    if (items) { console.warn(`[article-ai] salvaged ${items.length} item(s) from truncated JSON`); return { [key as string]: items } }
+    throw new AiParseError(`invalid json (head: ${s.slice(0, 60).replace(/\s+/g, ' ')})`)
+  }
 }
 
 export type CheckResult = { findings: AiFinding[]; droppedCount: number; duplicateCount: number; rawCount: number }
@@ -125,7 +156,7 @@ export async function runFixCheck(args: {
     signal => args.client.call({ system: FIXCHECK_SYSTEM, user, toolName: 'report_fix_checks', schema: FIXCHECK_SCHEMA, signal }),
     { timeoutMs: args.timeoutMs ?? 90_000, signal: args.signal },
   )
-  const o = typeof out === 'string' ? safeJson(out) : out
+  const o = typeof out === 'string' ? safeJson(out, 'results') : out
   const arr = (o as { results?: unknown } | null)?.results
   if (!Array.isArray(arr)) throw new AiParseError('results is not an array')
   const ids = new Set(args.targets.map(t => t.commentId))
