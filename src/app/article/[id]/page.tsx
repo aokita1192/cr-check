@@ -261,7 +261,7 @@ export default function ArticleReviewPage() {
       {aiError && (
         <Modal labelledBy="ai-err" onClose={() => setAiError(null)} className="w-[460px] p-8">
           <h2 id="ai-err" className="text-lg font-bold inline-flex items-center gap-2"><AlertCircle className="w-5 h-5 text-[#FF8A8A]" aria-hidden />AI判定</h2>
-          <p role="alert" className="mt-3 text-sm text-[#FF9A9A]">{aiError}</p>
+          <p role="alert" className="mt-3 text-sm text-[#FF9A9A] whitespace-pre-line break-words">{aiError}</p>
           <div className="mt-6 flex justify-end gap-3">
             <button type="button" onClick={() => setAiError(null)} className={`h-11 px-5 rounded-[10px] border border-[#2A2E37] bg-[#1D2027] text-sm whitespace-nowrap ${FOCUS}`}>閉じる</button>
             <button type="button" onClick={startAi} className={`h-11 px-5 rounded-[10px] bg-[#6F4CFF] text-white text-sm font-bold whitespace-nowrap ${FOCUS}`}>もう一度試す</button>

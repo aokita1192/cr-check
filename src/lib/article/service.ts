@@ -29,6 +29,17 @@ export async function createReview(d: Deps, p: { url: string; regulation: Regula
   return review
 }
 
+/** 画面に出す短い原因。キーや内部情報を含めないよう、種類とメッセージの先頭だけにする。 */
+export function failureDetail(e: unknown): string {
+  const kind = e instanceof AiTimeoutError ? 'タイムアウト'
+    : e instanceof AiParseError ? 'AIの応答を読み取れませんでした'
+    : 'AI呼び出しのエラー'
+  const raw = e instanceof Error ? e.message : String(e)
+  const status = (e as { status?: number })?.status
+  const msg = raw.replace(/(sk-ant-|eyJ)[\w-]+/g, '***').replace(/\s+/g, ' ').slice(0, 160)
+  return `（詳細：${kind}${status ? ` / HTTP ${status}` : ''} / ${msg}）`
+}
+
 export class ServiceError extends Error {
   constructor(message: string, public status = 400) { super(message) }
 }
@@ -121,8 +132,7 @@ export async function executeRun(d: Deps, runId: string, opts: { timeoutMs?: num
     const status = e instanceof AiAbortError || cancelled.has(runId) ? 'cancelled' : 'failed'
     const error = status === 'cancelled' ? undefined
       : e instanceof RegulationError ? e.message
-      : e instanceof AiParseError || e instanceof AiTimeoutError ? AI_FAILED_MESSAGE
-      : e instanceof ServiceError ? e.message : AI_FAILED_MESSAGE
+      : e instanceof ServiceError ? e.message : `${AI_FAILED_MESSAGE}\n${failureDetail(e)}`
     if (status === 'failed') console.error('[article-ai] failed', e)
     run.status = status; run.error = error; run.findings = prevFindings
     await d.store.saveRun(run)

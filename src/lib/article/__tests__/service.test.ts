@@ -171,7 +171,7 @@ describe('AI呼び出しの4パターン（モック）', () => {
     await setup({ call: async ({ toolName }) => (n++ === 0 ? { findings: 'これはJSONではない' } : { findings: [] }) })
     const run = await startRun(deps, reviewId); await executeRun(deps, run.id)
     const failed = (await deps.store.getRun(run.id))!
-    expect(failed.status).toBe('failed'); expect(failed.error).toBe(AI_FAILED_MESSAGE)
+    expect(failed.status).toBe('failed'); expect(failed.error!.startsWith(AI_FAILED_MESSAGE)).toBe(true); expect(failed.error).toContain('AIの応答を読み取れませんでした')
     const retry = await startRun(deps, reviewId); expect(retry.id).not.toBe(run.id)
     await executeRun(deps, retry.id)
     expect((await deps.store.getRun(retry.id))!.status).toBe('done')
@@ -181,7 +181,7 @@ describe('AI呼び出しの4パターン（モック）', () => {
     await setup({ call: ({ signal }) => new Promise((_, rej) => signal.addEventListener('abort', () => rej(new Error('aborted')))) })
     const run = await startRun(deps, reviewId); await executeRun(deps, run.id, { timeoutMs: 30 })
     const r = (await deps.store.getRun(run.id))!
-    expect(r.status).toBe('failed'); expect(r.error).toBe(AI_FAILED_MESSAGE)
+    expect(r.status).toBe('failed'); expect(r.error!.startsWith(AI_FAILED_MESSAGE)).toBe(true); expect(r.error).toContain('タイムアウト')
   })
 
   it('中止：cancelled になり、結果は変わらない', async () => {
@@ -191,5 +191,15 @@ describe('AI呼び出しの4パターン（モック）', () => {
     await new Promise(r => setTimeout(r, 20)); await cancelRun(deps, run.id); await p
     const r = (await deps.store.getRun(run.id))!
     expect(r.status).toBe('cancelled'); expect(r.findings).toEqual([])
+  })
+})
+
+describe('失敗の詳細', () => {
+  it('キーのような文字列は伏せ、HTTPステータスを出す', async () => {
+    const { failureDetail } = await import('../service')
+    const e = Object.assign(new Error('401 invalid x-api-key sk-ant-abc123DEF'), { status: 401 })
+    const d = failureDetail(e)
+    expect(d).toContain('HTTP 401')
+    expect(d).not.toContain('abc123')
   })
 })
