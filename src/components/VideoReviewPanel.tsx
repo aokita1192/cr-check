@@ -15,8 +15,18 @@ import UserMenu from '@/components/UserMenu'
 import FixedToggleButton from '@/components/FixedToggleButton'
 import { buildEditedContent, parseComment, toggleDoneContent, type Region } from '@/lib/video-comment'
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const ReactPlayer = dynamic(() => import('react-player'), { ssr: false }) as any
+// react-player v3: src プロップ + ref（HTMLVideoElement 互換）。
+// next/dynamic は ref を転送しないため、playerRef として渡すラッパーを挟む
+type PlayerHandle = { currentTime: number }
+type PlayerProps = { src: string; width?: string; height?: string; controls?: boolean; playerRef?: React.Ref<PlayerHandle> }
+const ReactPlayer = dynamic<PlayerProps>(
+  () => import('react-player').then(m => {
+    const RP = m.default as unknown as React.ComponentType<Record<string, unknown>>
+    const Wrapped = ({ playerRef, ...rest }: PlayerProps) => <RP ref={playerRef} {...rest} />
+    return Wrapped
+  }),
+  { ssr: false },
+)
 
 type Props = { projectId: string; videoUrl: string; mediaType?: 'video' | 'image' | 'article' }
 type PlayerMode = 'native' | 'react-player' | 'drive-file' | 'drive-folder'
@@ -94,15 +104,17 @@ function Banner({ pass, title, body }: { pass: boolean; title: string; body: str
 
 type CarRow = { label: string; frame: string | null; ref: string | null; ok: boolean | null; na?: string }
 
-function buildCarRows(p: DetectResult): CarRow[] {
+type CarResult = DetectResult & { year_match?: boolean | null; mileage_match?: boolean | null }
+
+function buildCarRows(p: CarResult): CarRow[] {
   const vName = p.model ? `${p.maker ?? ''} ${p.model}`.trim() : (p.matched_vehicle ?? p.detected_text)
   const year = p.year ? `${p.year}年式` : null
   const isBid = !!p.frame_diff_claim || (!!p.assessment_date && !p.frame_price && !p.frame_trade)
   const common: CarRow[] = [
     { label: '査定実績ナンバー', frame: null, ref: p.matched_row, ok: null, na: '照合キー' },
     { label: '車種', frame: vName || null, ref: p.matched_vehicle, ok: p.vehicle_match },
-    { label: '年式', frame: year, ref: p.year_match ? year : null, ok: p.year_match ?? null },
-    { label: '走行距離', frame: p.mileage, ref: p.mileage_match ? p.mileage : null, ok: p.mileage_match ?? null },
+    { label: '年式', frame: year, ref: p.year_match ? year : null, ok: p.year_match ?? null, na: p.year_match == null && year ? '未判定' : undefined },
+    { label: '走行距離', frame: p.mileage, ref: p.mileage_match ? p.mileage : null, ok: p.mileage_match ?? null, na: p.mileage_match == null && p.mileage ? '未判定' : undefined },
   ]
   if (isBid) {
     return [
@@ -134,8 +146,7 @@ function captureVideoFrame(video: HTMLVideoElement): string | null {
 export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'video' }: Props) {
   const mode = mediaType === 'video' ? getPlayerMode(videoUrl) : 'native'
   const nativeVideoRef = useRef<HTMLVideoElement>(null)
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const reactPlayerInstance = useRef<any>(null)
+  const reactPlayerInstance = useRef<PlayerHandle | null>(null)
   const videoContainerRef = useRef<HTMLDivElement>(null)
   const scrollContainerRef = useRef<HTMLDivElement>(null)
 
@@ -167,6 +178,7 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
   const dragStartWidth = useRef(400)
 
   // 動画プレイヤー状態（カスタムコントロール）
+  const [videoError, setVideoError] = useState<string | null>(null)
   const [curTime, setCurTime] = useState(0)
   const [duration, setDuration] = useState(0)
   const [playing, setPlaying] = useState(false)
@@ -354,7 +366,7 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
 
   // react-player コメント送信
   const handleStampCurrentTime = () => {
-    const time = reactPlayerInstance.current?.getCurrentTime() ?? 0
+    const time = reactPlayerInstance.current?.currentTime ?? 0
     setStampedTime(Math.floor(time * 10) / 10)
   }
 
@@ -378,7 +390,7 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
 
   const handleSeek = (sec: number) => {
     if (mode === 'native' && nativeVideoRef.current) nativeVideoRef.current.currentTime = sec
-    else reactPlayerInstance.current?.seekTo(sec, 'seconds')
+    else if (reactPlayerInstance.current) reactPlayerInstance.current.currentTime = sec
   }
 
   const handleCopyComment = (e: React.MouseEvent, c: Comment) => {
@@ -565,9 +577,25 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
     setRate(next)
     if (nativeVideoRef.current) nativeVideoRef.current.playbackRate = next
   }
+  // シーク: ドラッグ中は前のシークが終わるまで待ち、最新位置だけを反映する
+  // （連続してシークを投げ直すと、完了せず映像が止まって見えるため）
+  const scrubbing = useRef(false)
+  const pendingSeek = useRef<number | null>(null)
   const seekTo = (sec: number) => {
-    if (nativeVideoRef.current) nativeVideoRef.current.currentTime = sec
     setCurTime(sec)
+    const v = nativeVideoRef.current
+    if (!v) return
+    if (v.seeking) pendingSeek.current = sec
+    else v.currentTime = sec
+  }
+  const handleSeeked = (v: HTMLVideoElement) => {
+    if (pendingSeek.current !== null) {
+      const t = pendingSeek.current
+      pendingSeek.current = null
+      v.currentTime = t
+    } else {
+      setCurTime(v.currentTime)
+    }
   }
   const toggleAnnotate = () => {
     setAnnotateMode(v => !v)
@@ -1008,12 +1036,28 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
                 ref={nativeVideoRef} src={videoUrl} playsInline
                 className="w-full h-full" style={{ maxHeight: '100%' }}
                 onClick={togglePlay}
-                onTimeUpdate={e => setCurTime(e.currentTarget.currentTime)}
+                onTimeUpdate={e => { if (!scrubbing.current) setCurTime(e.currentTarget.currentTime) }}
+                onSeeked={e => handleSeeked(e.currentTarget)}
                 onLoadedMetadata={e => setDuration(e.currentTarget.duration || 0)}
                 onDurationChange={e => setDuration(e.currentTarget.duration || 0)}
+                onError={() => {
+                  // 配信APIのエラー内容（Drive の上限超過など）を取得して表示する
+                  fetch(videoUrl, { headers: { Range: 'bytes=0-0' } })
+                    .then(r => (r.ok ? null : r.json().catch(() => null)))
+                    .then(j => setVideoError(j?.error ?? '動画を読み込めませんでした。時間をおいて再度お試しください。'))
+                    .catch(() => setVideoError('動画を読み込めませんでした。通信状況を確認してください。'))
+                }}
+                onLoadedData={() => setVideoError(null)}
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
               />
+
+              {videoError && (
+                <div role="alert" className="absolute inset-0 z-40 flex flex-col items-center justify-center gap-3 p-8 text-center bg-[#08090B]/90">
+                  <AlertCircle className="w-10 h-10 text-[#FF9A9A]" aria-hidden />
+                  <p className="text-sm text-[#ECEEF2] max-w-xs leading-relaxed">{videoError}</p>
+                </div>
+              )}
 
               {/* ホバーコメントの範囲ハイライト（常時表示、pointer-events-none） */}
               {hoveredRegion && (
@@ -1135,10 +1179,7 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
 
           {!isStaticMedia && mode === 'react-player' && (
             <div className="w-full h-full">
-              <ReactPlayer
-                url={videoUrl} width="100%" height="100%" controls
-                onReady={(p: unknown) => { reactPlayerInstance.current = p }}
-              />
+              <ReactPlayer src={videoUrl} width="100%" height="100%" controls playerRef={reactPlayerInstance} />
             </div>
           )}
           {!isStaticMedia && mode === 'drive-file' && (
@@ -1175,6 +1216,10 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
                     type="range" aria-label="再生位置"
                     min={0} max={duration || 0} step={0.01} value={Math.min(curTime, duration || 0)}
                     onChange={e => seekTo(Number(e.target.value))}
+                    onPointerDown={() => { scrubbing.current = true }}
+                    onPointerUp={() => { scrubbing.current = false }}
+                    onPointerCancel={() => { scrubbing.current = false }}
+                    onBlur={() => { scrubbing.current = false }}
                     className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   />
                 </div>
