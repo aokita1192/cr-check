@@ -6,6 +6,8 @@ export type RawFinding = {
   reason: string
   regulation_name: string
   suggestion: string
+  /** 記述の主体。other（他社）と review（口コミ）は指摘しない */
+  subject?: string
 }
 
 /** 正規化した quote と段落ID。 */

@@ -2,7 +2,7 @@ import { buildAnchor, locateSegments } from './anchor'
 import { AiAbortError, AiParseError, AiTimeoutError, AI_FAILED_MESSAGE, runArticleCheck, runFixCheck, type AiClient } from './ai'
 import { mapParagraphs } from './compare'
 import { fetchArticleHtml } from './fetch-article'
-import { getRegulations, RegulationError } from './regulations'
+import { BRANDS, getRegulations, RegulationError } from './regulations'
 import { htmlToSnapshotParts } from './sanitize'
 import type { ArticleStore } from './store'
 import { applyFixCheck, toggleManual } from './transitions'
@@ -136,7 +136,7 @@ export async function executeRun(d: Deps, runId: string, opts: { timeoutMs?: num
     ticker = setInterval(() => { if (run.progress < 85 && run.status === 'running') void save({ progress: run.progress + 3 }).catch(() => {}) }, 1500)
     const comments = await d.store.listComments(run.reviewId)
     const result = await runArticleCheck({
-      client: d.ai(), regulations: regs, paragraphs: first.paragraphs,
+      client: d.ai(), regulations: regs, brand: BRANDS[review.regulation], paragraphs: first.paragraphs,
       existing: prevFindings, comments, signal: ctrl.signal, timeoutMs: opts.timeoutMs,
     })
     clearInterval(ticker)

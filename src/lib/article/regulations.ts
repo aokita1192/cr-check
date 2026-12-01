@@ -6,6 +6,12 @@ export const REGULATION_SOURCES: Record<RegulationKind, { label: string; sheetId
   car: { label: '車買取', sheetId: '1fEFmeeEVk2jeL3Z3MnZZ82ixaPVSDSXaTP60LDakZjY', gid: '0' },
 }
 
+/** 自社サービス。審査基準は自社についての記述にだけ適用し、他社の記述は指摘しない。 */
+export const BRANDS: Record<RegulationKind, { names: string[]; url: string }> = {
+  moving: { names: ['ハレシー引越し見積もり', 'HALESEE引越し見積もり'], url: 'https://halesee-hikkoshi.jp/' },
+  car: { names: ['MOTA車買取'], url: 'https://autoc-one.jp/ullo/' },
+}
+
 export class RegulationError extends Error {}
 
 export function regulationCsvUrl(kind: RegulationKind): string {

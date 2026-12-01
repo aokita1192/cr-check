@@ -237,3 +237,17 @@ describe('出力が途中で切れたJSON', () => {
     await expect(runArticleCheck({ client: { call: async () => '{"findings":[{"quote":"途中' }, regulations: 'x', paragraphs: [], existing: [], comments: [] })).rejects.toThrow(/invalid json/)
   })
 })
+
+describe('自社以外の記述は指摘しない', () => {
+  it('他社・口コミの指摘は除き、自社と一般の指摘は残す。プロンプトに自社名が入る', async () => {
+    const { runArticleCheck } = await import('../ai')
+    const { buildSystemPrompt } = await import('../prompt')
+    const { BRANDS } = await import('../regulations')
+    const ps = [{ id: 'p0', text: '当社は必ず最安です。他社は電話なしです。口コミ4.9点。誤字あおの' }]
+    const f = (quote: string, subject?: string) => ({ quote, paragraph_id: 'p0', regulation_name: 'a', reason: 'x', suggestion: '', subject })
+    const text = JSON.stringify({ findings: [f('必ず最安', 'own'), f('電話なし', 'other'), f('4.9点', 'review'), f('あおの', 'neutral')] })
+    const r = await runArticleCheck({ client: { call: async () => text }, regulations: 'x', paragraphs: ps, existing: [], comments: [], brand: BRANDS.moving })
+    expect(r.findings.map(x => x.quote)).toEqual(['必ず最安', 'あおの'])
+    expect(buildSystemPrompt('x', BRANDS.moving)).toContain('ハレシー引越し見積もり')
+  })
+})

@@ -1,5 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk'
-import { FINDINGS_SCHEMA, FIXCHECK_SCHEMA, FIXCHECK_SYSTEM, buildArticleInput, buildSystemPrompt } from './prompt'
+import { type Brand, FINDINGS_SCHEMA, FIXCHECK_SCHEMA, FIXCHECK_SYSTEM, buildArticleInput, buildSystemPrompt } from './prompt'
 import { dedupeFindings, findingKey, validateFindings, type RawFinding } from './findings'
 import type { AiFinding, Comment, FixCheck, Paragraph } from './types'
 
@@ -91,6 +91,7 @@ function parseFindings(out: unknown): RawFinding[] {
       quote: x.quote, paragraph_id: x.paragraph_id, reason: x.reason,
       regulation_name: typeof x.regulation_name === 'string' ? x.regulation_name : '',
       suggestion: typeof x.suggestion === 'string' ? x.suggestion : '',
+      subject: typeof x.subject === 'string' ? x.subject : undefined,
     }
   })
 }
@@ -135,6 +136,8 @@ export type CheckResult = { findings: AiFinding[]; droppedCount: number; duplica
 export async function runArticleCheck(args: {
   client: AiClient
   regulations: string
+  /** 自社サービス。あれば、他社の記述と口コミは指摘しない */
+  brand?: Brand
   paragraphs: Paragraph[]
   existing: AiFinding[]
   comments: Comment[]
@@ -143,13 +146,16 @@ export async function runArticleCheck(args: {
 }): Promise<CheckResult> {
   const out = await callWithLimits(
     signal => args.client.call({
-      system: buildSystemPrompt(args.regulations),
+      system: buildSystemPrompt(args.regulations, args.brand),
       user: buildArticleInput(args.paragraphs),
       toolName: 'report_findings', schema: FINDINGS_SCHEMA, signal,
     }),
     { timeoutMs: args.timeoutMs ?? 100_000, signal: args.signal },
   )
-  const raw = parseFindings(out)
+  const parsed = parseFindings(out)
+  // 他社の記述と口コミは指摘しない（AIが紛れ込ませた分もここで除く）
+  const raw = parsed.filter(f => f.subject !== 'other' && f.subject !== 'review')
+  if (raw.length < parsed.length) console.log(`[article-ai] skipped ${parsed.length - raw.length} finding(s) about other companies / reviews`)
   const { valid, dropped } = validateFindings(raw, args.paragraphs)
   const fresh = dedupeFindings(valid, args.existing, args.comments)
   const findings: AiFinding[] = fresh.map(f => ({

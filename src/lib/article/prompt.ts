@@ -53,14 +53,30 @@ findings は記事に登場する順に並べます。各要素：
 ・regulation_name：根拠となる基準の名前（短く。例：断定表現の禁止）。誤字脱字は「誤字脱字」
 ・reason：指摘内容。担当者が自然に受け取れる簡潔でわかりやすい言葉で、理由を短く書く。文末は必ずデスマス調（「〜です」「〜ます」「〜ありません」）にそろえ、「〜だけど」「〜だよ」「〜じゃん」などの話し言葉・常体は使わない。例：「電話なしの訴求には注釈が必要ですが、この比較表には注釈がありません」。硬くて機械的な表現（「〜のため修正が必要です」等）は避ける。「NG」という言葉は使わない
 ・suggestion：修正案（言い換えた表現）。出せない場合は空文字
+・subject：その記述が <対象範囲> のどれに当たるか。own または neutral のみ（other・review は出力しない）
 </出力仕様>
 
 <最終確認>
 出力の前に、基準外の指摘が混ざっていないか、quote が記事の原文と一字一句一致しているか、修正案が審査基準に違反していないか、「NG」という語が含まれていないかを確認します。確認の過程は出力しません。
 </最終確認>`
 
-export function buildSystemPrompt(regulations: string): string {
-  return [ROLE, `<審査基準>\n${regulations}\n</審査基準>`, PRINCIPLES, OUTPUT].join('\n\n')
+export type Brand = { names: string[]; url: string }
+
+export function scopeSection(brand: Brand): string {
+  return `<対象範囲>
+この記事の自社サービスは ${brand.names.map(n => `「${n}」`).join('、')}（${brand.url}）です。審査基準は、自社サービスについての記述にだけ適用します。
+記事の各記述を、次の4つのどれに当たるか判断してから、指摘するかを決めます。
+own：自社サービスについての記述。サービス名が書かれていなくても、「当社」「本サービス」「当サイト」や、自社の料金・特徴・実績・評価を指す文は own です。
+other：他社サービス・比較対象の他社についての記述。他社の料金・特徴・評価・順位・点数・口コミの紹介を含みます。他社の記述は、審査基準に反して見えても一切指摘しません。
+review：利用者の口コミ・体験談・評価コメントとその引用（星・点数の表示を含む）。自社に寄せられた口コミを点数つきで掲載することは問題ありません。指摘しません。
+neutral：特定のサービスを指さない一般的な解説（手順・相場・豆知識など）と、誤字・脱字。審査基準のうち、一般的な表現に関する基準だけを適用します。
+サービス名が無い文は、前後の文脈（見出し・表の列・段落）から誰についての記述かを判断します。判断できない場合は指摘しません。
+他社の記述（other）と口コミ（review）は findings に含めません。
+</対象範囲>`
+}
+
+export function buildSystemPrompt(regulations: string, brand?: Brand): string {
+  return [ROLE, ...(brand ? [scopeSection(brand)] : []), `<審査基準>\n${regulations}\n</審査基準>`, PRINCIPLES, OUTPUT].join('\n\n')
 }
 
 export function buildArticleInput(paragraphs: { id: string; text: string }[]): string {
@@ -80,8 +96,9 @@ export const FINDINGS_SCHEMA = {
           regulation_name: { type: 'string' },
           reason: { type: 'string' },
           suggestion: { type: 'string' },
+          subject: { type: 'string', enum: ['own', 'neutral', 'other', 'review'] },
         },
-        required: ['quote', 'paragraph_id', 'regulation_name', 'reason', 'suggestion'],
+        required: ['quote', 'paragraph_id', 'regulation_name', 'reason', 'suggestion', 'subject'],
         additionalProperties: false,
       },
     },
