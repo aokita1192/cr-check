@@ -9,6 +9,18 @@ const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? 'aokita@mota.inc')
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
+  // 共有用レビューURL：記事レビュー画面と、閲覧・コメント操作のAPIだけログイン不要
+  // （AI判定・再取得・比較・新規作成はログイン必須のまま）
+  const method = request.method
+  if (
+    /^\/article\/[0-9a-f-]{36}\/?$/i.test(pathname) ||
+    (method === 'GET' && /^\/api\/article-check\/reviews\/[0-9a-f-]{36}(\/tiles)?\/?$/i.test(pathname)) ||
+    (method === 'POST' && /^\/api\/article-check\/reviews\/[0-9a-f-]{36}\/comments\/?$/i.test(pathname)) ||
+    (['PATCH', 'DELETE'].includes(method) && /^\/api\/article-check\/reviews\/[0-9a-f-]{36}\/comments\/[0-9a-f-]{36}\/?$/i.test(pathname))
+  ) {
+    return NextResponse.next()
+  }
+
   // 認証不要のパス
   if (
     pathname.startsWith('/login') ||

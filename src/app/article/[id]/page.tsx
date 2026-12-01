@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { AlertCircle, ClipboardList, Check, Columns2, Copy, FileText, Home, Loader2, ScanLine, Sparkles } from 'lucide-react'
 import UserMenu from '@/components/UserMenu'
 import ArticleBody, { type Mark, type RegionMark, type Selection1 } from '@/components/article/ArticleBody'
@@ -39,6 +39,8 @@ export default function ArticleReviewPage() {
   const [shotFailed, setShotFailed] = useState<string | null>(null)
   const onShotError = useCallback((reason: string) => setShotFailed(reason), [])
   const articleRef = useRef<HTMLDivElement>(null)
+  // 共有URLで開いた外部の人（ログインなし）は、閲覧とコメント操作だけ。AI判定などは社内ログインのみ
+  const member = useSyncExternalStore(() => () => {}, () => /(?:^|; )user_email=/.test(document.cookie), () => false)
   const prevFindingCount = useRef(0)
 
   const reload = useCallback(async () => {
@@ -48,7 +50,7 @@ export default function ArticleReviewPage() {
   useEffect(() => { void reload() }, [reload])
 
   // 途中で開き直した場合も、実行中の判定を拾って進行画面を出す
-  useEffect(() => { if (data?.run?.status === 'running' && !running) setRunning(data.run) }, [data, running])
+  useEffect(() => { if (member && data?.run?.status === 'running' && !running) setRunning(data.run) }, [data, running, member])
 
   // 進行はポーリングで読む
   useEffect(() => {
@@ -167,12 +169,12 @@ export default function ArticleReviewPage() {
   const open = comments.filter(c => c.status !== 'done').length
   const findings = data.run?.findings ?? []
   const addedCount = findings.filter(f => f.addedCommentId && numbers.has(f.addedCommentId)).length
-  const hasFindings = findings.length > 0
+  const hasFindings = member && findings.length > 0
 
   return (
     <div className="h-screen min-w-[1180px] bg-[#0E0F13] text-[#ECEEF2] flex flex-col overflow-hidden">
       <header className="h-14 shrink-0 px-5 flex items-center gap-3 border-b border-[#2A2E37] bg-[#0E0F13]">
-        <Link href="/" aria-label="ホーム" className={`w-9 h-9 rounded-lg border border-[#2A2E37] bg-[#16181D] inline-flex items-center justify-center hover:bg-[#262A33] ${FOCUS}`}><Home className="w-5 h-5" aria-hidden /></Link>
+        {member && <Link href="/" aria-label="ホーム" className={`w-9 h-9 rounded-lg border border-[#2A2E37] bg-[#16181D] inline-flex items-center justify-center hover:bg-[#262A33] ${FOCUS}`}><Home className="w-5 h-5" aria-hidden /></Link>}
         <FileText className="w-5 h-5 text-[#A794FF] ml-1" aria-hidden />
         <h1 className="text-lg font-bold whitespace-nowrap">記事レビュー</h1>
         <span className="text-[#8F95A3]">/</span>
@@ -181,8 +183,8 @@ export default function ArticleReviewPage() {
           <button type="button" onClick={() => copy('url')} className={`h-9 px-3.5 rounded-lg border border-[#2A2E37] bg-[#16181D] text-sm inline-flex items-center gap-2 whitespace-nowrap hover:bg-[#262A33] ${FOCUS}`}>
             {copied === 'url' ? <Check className="w-4 h-4 text-[#5BE3A0]" aria-hidden /> : <Copy className="w-4 h-4" aria-hidden />}{copied === 'url' ? 'コピーしました' : 'レビューURLをコピー'}
           </button>
-          <Link href={`/article/${id}/compare`} className={`h-9 px-3.5 rounded-lg border border-[#6F4CFF] bg-[#6F4CFF]/10 text-[#C3B6FF] text-sm inline-flex items-center gap-2 whitespace-nowrap hover:bg-[#6F4CFF]/20 ${FOCUS}`}><Columns2 className="w-4 h-4" aria-hidden />修正済みと見比べる</Link>
-          <UserMenu />
+          {member && <Link href={`/article/${id}/compare`} className={`h-9 px-3.5 rounded-lg border border-[#6F4CFF] bg-[#6F4CFF]/10 text-[#C3B6FF] text-sm inline-flex items-center gap-2 whitespace-nowrap hover:bg-[#6F4CFF]/20 ${FOCUS}`}><Columns2 className="w-4 h-4" aria-hidden />修正済みと見比べる</Link>}
+          {member && <UserMenu />}
         </div>
       </header>
 
@@ -211,7 +213,7 @@ export default function ArticleReviewPage() {
               className={`h-11 px-4 rounded-lg border text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap ${FOCUS} ${selectMode ? 'border-[#FFB020] bg-[#FFB020]/10 text-[#FFB020]' : 'border-[#2A2E37] bg-[#16181D] hover:bg-[#262A33]'}`}>
               <ScanLine className="w-[18px] h-[18px]" aria-hidden />{selectMode ? '範囲選択中' : '範囲選択'}
             </button>
-            <button type="button" onClick={startAi} disabled={!!running} className={`h-11 px-5 rounded-lg bg-[#6F4CFF] text-white text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap hover:bg-[#7F60FF] disabled:opacity-60 ${FOCUS}`}><Sparkles className="w-4 h-4" aria-hidden />AI判定</button>
+            {member && <button type="button" onClick={startAi} disabled={!!running} className={`h-11 px-5 rounded-lg bg-[#6F4CFF] text-white text-sm font-bold inline-flex items-center gap-2 whitespace-nowrap hover:bg-[#7F60FF] disabled:opacity-60 ${FOCUS}`}><Sparkles className="w-4 h-4" aria-hidden />AI判定</button>}
           </div>
         </div>
 

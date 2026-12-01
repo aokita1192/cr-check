@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getDeps } from '@/lib/article/runtime'
-import { fail, userOf, type Ctx } from '@/lib/article/api-util'
+import { fail, type Ctx } from '@/lib/article/api-util'
 import { captureArticle, getArticleMeta, getArticleTile } from '@/lib/article-capture'
 
 export const maxDuration = 60
@@ -8,7 +8,7 @@ export const maxDuration = 60
 // GET           → { tiles: string[], height, width }（未保存なら撮影して保存）
 // GET ?tile=N   → タイル画像
 export async function GET(req: NextRequest, { params }: Ctx<{ id: string }>) {
-  if (!(await userOf(req))) return NextResponse.json({ error: 'ログインが必要です' }, { status: 401 })
+  // 共有URL（レビューIDを知っている人）はログインなしで閲覧できる
   try {
     const { id } = await params
     const review = await getDeps().store.getReview(id)

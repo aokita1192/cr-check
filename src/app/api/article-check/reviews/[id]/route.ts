@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getDeps } from '@/lib/article/runtime'
-import { fail, userOf, type Ctx } from '@/lib/article/api-util'
+import { fail, type Ctx } from '@/lib/article/api-util'
 
 export async function GET(req: NextRequest, { params }: Ctx<{ id: string }>) {
-  if (!(await userOf(req))) return NextResponse.json({ error: 'ログインが必要です' }, { status: 401 })
+  // 共有URL（レビューIDを知っている人）はログインなしで閲覧できる
   try {
     const { id } = await params
     const d = getDeps()

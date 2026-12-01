@@ -4,8 +4,8 @@ import { getDeps } from '@/lib/article/runtime'
 import { fail, userOf, type Ctx } from '@/lib/article/api-util'
 
 export async function POST(req: NextRequest, { params }: Ctx<{ id: string }>) {
-  const user = await userOf(req)
-  if (!user) return NextResponse.json({ error: 'ログインが必要です' }, { status: 401 })
+  // 共有URLを知っている外部の人も、コメントを追加できる（名前は「外部」）
+  const user = (await userOf(req)) ?? '外部'
   try {
     const { id } = await params
     const b = await req.json()
