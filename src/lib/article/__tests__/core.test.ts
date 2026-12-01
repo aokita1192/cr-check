@@ -3,7 +3,7 @@ import { numberComments } from '../numbering'
 import { buildAnchor, locate } from '../anchor'
 import { dedupeFindings, findingKey, releaseFindings, validateFindings, type RawFinding } from '../findings'
 import { applyFixCheck, toggleManual } from '../transitions'
-import { htmlToSnapshotParts } from '../sanitize'
+import { htmlToSnapshotParts, extractArticleHtml } from '../sanitize'
 import { checkArticleUrl } from '../domains'
 import { mapParagraphs, diffRanges } from '../compare'
 import { AFTER_HTML, BEFORE_HTML } from '../fixture'
@@ -160,5 +160,32 @@ describe('AIの応答の読み取り', () => {
     const r = await runArticleCheck({ client: { call: async () => text }, regulations: 'x', paragraphs: ps, existing: [], comments: [] })
     expect(r.findings).toHaveLength(1)
     expect(r.findings[0].quote).toBe('必ず最安')
+  })
+})
+
+describe('本文の取り出し', () => {
+  const page = `<html><body>
+    <header class="c-header-default"><a href="/">ロゴ</a> お問合せ</header>
+    <nav class="c-drawer-navigation"><ul><li>メニュー1</li></ul></nav>
+    <main id="main"><nav class="c-breadcrumb">ホーム &gt; 記事</nav>
+      <article id="post-1"><header class="c-contents-header"><h1>記事のタイトル</h1><p>公開日：2026.10.01</p></header>
+        <div class="c-contents-body"><div id="ez-toc-container"><p class="ez-toc-title">目次</p><a class="ez-toc-toggle">Toggle</a></div><h2>見出し</h2><p>本文の段落です。</p><ul><li>項目A</li></ul>
+          <table><tr><th>社数</th><td>3社</td></tr></table></div>
+        <aside class="c-author-info"><p>筆者情報</p></aside>
+        <nav class="c-post-navigation"><a href="/p">次の記事</a></nav>
+        <section class="c-related-posts"><article id="post-2" class="c-related-posts__item"><h3>関連記事のタイトル</h3></article></section>
+      </article>
+    </main>
+    <aside><div class="c-popular-posts">人気記事</div></aside>
+    <footer>フッター</footer></body></html>`
+  it('本文だけを残し、メニュー・著者・前後の記事・関連記事・フッターを除く', () => {
+    const { paragraphs } = htmlToSnapshotParts(page)
+    const all = paragraphs.map(p => p.text).join('|')
+    for (const keep of ['記事のタイトル', '見出し', '本文の段落です。', '項目A', '3社']) expect(all).toContain(keep)
+    for (const drop of ['ロゴ', 'メニュー1', 'ホーム', '筆者情報', '次の記事', '関連記事のタイトル', '人気記事', 'フッター', '目次', 'Toggle']) expect(all).not.toContain(drop)
+  })
+  it('article が無いページは全体をそのまま使う', () => {
+    const html = '<body><p>本文だけ</p></body>'
+    expect(extractArticleHtml(html)).toBe(html)
   })
 })

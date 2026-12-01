@@ -166,3 +166,21 @@
 .article-view .pin.sel { box-shadow: 0 0 0 3px #FFB020; }
 .article-view ins.diff { background: rgba(31,157,85,.18); border-bottom: 2px solid #1f9d55; text-decoration: none; }
 .article-view.pad-gutter { padding-left: 44px; }
+
+/* 記事本文：リスト・表・画像・引用 */
+.article-view ul, .article-view ol { margin: 0 0 16px; padding-left: 1.6em; }
+.article-view ul { list-style: disc; }
+.article-view ol { list-style: decimal; }
+.article-view li { margin-bottom: 6px; }
+.article-view li > p { margin: 0; }
+.article-view table { width: 100%; border-collapse: collapse; margin: 0 0 20px; font-size: .92em; display: block; overflow-x: auto; }
+.article-view th, .article-view td { border: 1px solid #d9dee3; padding: 8px 12px; vertical-align: top; line-height: 1.7; }
+.article-view th { background: #f1f5f2; font-weight: 700; text-align: left; }
+.article-view td p, .article-view th p { margin: 0; }
+.article-view figure { margin: 0 0 20px; }
+.article-view figcaption { font-size: .85em; color: #5b6470; line-height: 1.6; }
+.article-view img { display: block; max-width: 100%; height: auto; margin: 0 auto 16px; }
+.article-view blockquote { margin: 0 0 16px; padding: 8px 16px; border-left: 4px solid #cfd6dc; background: #f6f8f9; }
+.article-view h3 { border-bottom: 2px solid #1f9d55; padding-bottom: 4px; }
+.article-view h4 { font-size: 16px; font-weight: 700; margin: 20px 0 8px; }
+.article-view strong, .article-view b { font-weight: 700; }
