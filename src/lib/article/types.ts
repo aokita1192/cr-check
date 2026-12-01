@@ -38,7 +38,7 @@ export type Anchor = {
 }
 
 /** x・w は記事の表示幅に対する比率、dy・h は基準の段落の上端からのピクセル（dy は負もありうる） */
-export type Region = { paragraphId: string; x: number; w: number; dy: number; h: number }
+export type Region = { paragraphId: string; x: number; w: number; dy: number; h: number; /** スクショ上の四角形。x・w は幅比、dy・h はスクショ上端からのピクセル（撮影幅基準） */ shot?: true }
 
 export type Comment = {
   id: string

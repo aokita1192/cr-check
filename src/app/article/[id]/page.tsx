@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertCircle, ClipboardList, Check, Columns2, Copy, FileText, Home, Loader2, ScanLine, Sparkles } from 'lucide-react'
 import UserMenu from '@/components/UserMenu'
 import ArticleBody, { type Mark, type RegionMark, type Selection1 } from '@/components/article/ArticleBody'
+import ScreenshotBody from '@/components/article/ScreenshotBody'
 import CommentCard from '@/components/article/CommentCard'
 import ProgressDialog from '@/components/article/ProgressDialog'
 import AiResultDialog from '@/components/article/AiResultDialog'
@@ -35,6 +36,8 @@ export default function ArticleReviewPage() {
   const [adding, setAdding] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [copied, setCopied] = useState<'url' | 'all' | null>(null)
+  const [shotFailed, setShotFailed] = useState(false)
+  const onShotError = useCallback(() => setShotFailed(true), [])
   const articleRef = useRef<HTMLDivElement>(null)
   const prevFindingCount = useRef(0)
 
@@ -77,8 +80,9 @@ export default function ArticleReviewPage() {
     return m
   }, [data, comments])
   // 四角形の指摘は枠で、AIの指摘（と旧形式の文字の指摘）は下線で表示する
-  const regions: RegionMark[] = useMemo(() => comments.flatMap(c =>
-    c.anchor.region ? [{ id: c.id, number: numbers.get(c.id)!, source: c.source, region: c.anchor.region }] : []), [comments, numbers])
+  const regionsAll: RegionMark[] = useMemo(() => comments.flatMap(c =>
+    c.anchor.region && (shotFailed ? !c.anchor.region.shot : true) ? [{ id: c.id, number: numbers.get(c.id)!, source: c.source, region: c.anchor.region }] : []), [comments, numbers, shotFailed])
+  const regions = regionsAll
   const marks: Mark[] = useMemo(() => comments.filter(c => !c.anchor.region).flatMap(c => {
     const segs = located.get(c.id)
     return (segs ?? []).map((l, i) => ({ id: c.id, number: numbers.get(c.id)!, source: c.source, paragraphId: l.paragraphId, start: l.start, end: l.end, first: i === 0 }))
@@ -186,8 +190,10 @@ export default function ArticleReviewPage() {
         <div className="flex-1 min-w-0 flex flex-col relative">
           <div className="flex-1 min-h-0 overflow-y-auto bg-[#E9ECEF]" data-testid="article-scroll">
             {selectMode && !draft && <div className="sticky top-4 z-10 flex justify-center pointer-events-none"><span className="h-8 px-3.5 rounded-full bg-[#2B2100] border border-[#FFB020] text-[#FFB020] text-[13px] font-bold inline-flex items-center">ドラッグして指摘エリアを囲む</span></div>}
-            <div ref={articleRef} className="max-w-[1000px] mx-auto bg-white min-h-full px-10 py-10">
-              <ArticleBody html={data.first.html} marks={marks} regions={regions} selectMode={selectMode} onSelect={onSelect} selectedId={selectedId} flashId={flashId} badges="inline" />
+            <div ref={articleRef} className={`max-w-[1000px] mx-auto bg-white min-h-full ${shotFailed ? 'px-10 py-10' : ''}`}>
+              {shotFailed
+                ? <ArticleBody html={data.first.html} marks={marks} regions={regions} selectMode={selectMode} onSelect={onSelect} selectedId={selectedId} flashId={flashId} badges="inline" />
+                : <ScreenshotBody reviewId={id} regions={regions.filter(r => r.region.shot)} selectMode={selectMode} onSelect={onSelect} selectedId={selectedId} flashId={flashId} onError={onShotError} />}
             </div>
           </div>
           {(toast || hint) && (

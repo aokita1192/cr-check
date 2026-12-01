@@ -29,17 +29,23 @@ export function anthropicClient(): AiClient {
       const timer = setTimeout(() => soft.abort(), SOFT_LIMIT_MS)
       let text = ''
       let info = 'stop:aborted'
+      const started: string[] = [] // 受信したブロック種別（原因調査用）
       try {
+        // 考える段階で時間と出力枠を使い切らないよう、思考は無効にする（出力はJSONのみ）
         const stream = anthropic.messages.stream({
-          model: MODEL, max_tokens: 16000, system: sys, messages: [{ role: 'user', content: user }],
+          model: MODEL, max_tokens: 16000, thinking: { type: 'disabled' },
+          // レギュレーション入りのシステムプロンプトは毎回同じなので、キャッシュして入力料金を下げる
+          system: [{ type: 'text', text: sys, cache_control: { type: 'ephemeral' } }], messages: [{ role: 'user', content: user }],
         }, { signal: soft.signal })
-        stream.on('text', t => { text += t })
+        stream.on('text', (t: string) => { text += t })
+        stream.on('streamEvent', ev => { if (ev.type === 'content_block_start') started.push(ev.content_block.type) })
         const res = await stream.finalMessage()
-        info = `stop:${res.stop_reason} blocks:${res.content.map(b => b.type).join(',')} out:${res.usage?.output_tokens}`
+        info = `stop:${res.stop_reason} blocks:${res.content.map(b => b.type).join(',')} out:${res.usage?.output_tokens} in:${res.usage?.input_tokens} cacheRead:${res.usage?.cache_read_input_tokens ?? 0} cacheWrite:${res.usage?.cache_creation_input_tokens ?? 0}`
+        console.log(`[article-ai] usage ${info}`)
         if (res.stop_reason === 'max_tokens') console.warn(`[article-ai] output hit max_tokens (${info})`)
       } catch (e) {
         if (signal.aborted) throw e
-        if (!text.trim()) throw soft.signal.aborted ? new AiTimeoutError('timeout (no output before soft deadline)') : e
+        if (!text.trim()) throw soft.signal.aborted ? new AiTimeoutError(`timeout (no output before soft deadline; blocks:${started.join(',') || 'none'})`) : e
         console.warn(`[article-ai] soft deadline reached; using partial output (${text.length} chars)`)
       } finally {
         clearTimeout(timer)

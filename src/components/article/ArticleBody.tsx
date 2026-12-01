@@ -19,7 +19,7 @@ export type Mark = {
 export type Selection1 = {
   segments: { paragraphId: string; start: number; end: number; text: string }[]
   quote: string
-  region: { paragraphId: string; x: number; w: number; dy: number; h: number }
+  region: { paragraphId: string; x: number; w: number; dy: number; h: number; shot?: true }
 }
 
 /** 記事の上に残す四角形（人のコメント） */

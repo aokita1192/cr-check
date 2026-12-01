@@ -15,7 +15,7 @@ export async function POST(req: NextRequest, { params }: Ctx<{ id: string }>) {
         paragraphId: String(s.paragraphId ?? ''), start: Number(s.start), end: Number(s.end),
       })),
       region: b.region && typeof b.region === 'object'
-        ? { paragraphId: String(b.region.paragraphId ?? ''), x: Number(b.region.x), w: Number(b.region.w), dy: Number(b.region.dy), h: Number(b.region.h) }
+        ? { paragraphId: String(b.region.paragraphId ?? ''), x: Number(b.region.x), w: Number(b.region.w), dy: Number(b.region.dy), h: Number(b.region.h), ...(b.region.shot ? { shot: true as const } : {}) }
         : undefined,
     })
     return NextResponse.json({ comment: c }, { status: 201 })

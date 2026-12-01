@@ -54,8 +54,10 @@ export async function addHumanComment(d: Deps, p: {
 }): Promise<Comment> {
   const text = p.text.trim()
   if (!text) throw new ServiceError('指摘内容を入力してください')
-  if (!p.segments.length) throw new ServiceError('指摘箇所を選んでください')
   const { first } = await d.store.getSnapshots(p.reviewId)
+  // スクショ上の四角形は本文の段落に紐づかない。先頭の段落を便宜上の基準にする
+  if (p.region?.shot && first?.paragraphs.length) p = { ...p, segments: [{ paragraphId: first.paragraphs[0].id, start: 0, end: 1 }], region: { ...p.region, paragraphId: first.paragraphs[0].id } }
+  if (!p.segments.length) throw new ServiceError('指摘箇所を選んでください')
   const segs: { paragraphId: string; start: number; end: number; text: string }[] = []
   for (const s of p.segments) {
     const para = first?.paragraphs.find(x => x.id === s.paragraphId)
@@ -72,10 +74,10 @@ export async function addHumanComment(d: Deps, p: {
     const r = p.region
     const ok = [r.x, r.w, r.dy, r.h].every(Number.isFinite) && r.w > 0 && r.h > 0 && r.x > -0.01 && r.x + r.w < 1.02
     if (!ok || !first!.paragraphs.some(x => x.id === r.paragraphId)) throw new ServiceError('指摘箇所が記事の本文と一致しません')
-    anchor.region = { paragraphId: r.paragraphId, x: r.x, w: r.w, dy: r.dy, h: r.h }
-    anchor.segments = segs
+    anchor.region = { paragraphId: r.paragraphId, x: r.x, w: r.w, dy: r.dy, h: r.h, ...(r.shot ? { shot: true as const } : {}) }
+    if (!r.shot) anchor.segments = segs
     // 文章にかかった場合は、その先頭だけを「指摘した文字列」として見せる。画像などでは「範囲指定」
-    quote = quote ? (quote.length > 120 ? `${quote.slice(0, 120)}…` : quote) : '（範囲指定）'
+    quote = r.shot ? '（範囲指定）' : quote ? (quote.length > 120 ? `${quote.slice(0, 120)}…` : quote) : '（範囲指定）'
   } else if (segs.length > 1) anchor.segments = segs
   const c: Comment = {
     id: idOf(d), reviewId: p.reviewId, source: 'human', text, quote,

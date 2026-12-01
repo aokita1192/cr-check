@@ -185,9 +185,9 @@
 .article-view strong, .article-view b { font-weight: 700; }
 
 /* 四角形の範囲選択 */
-.article-view .rband { position: absolute; z-index: 5; border: 2px dashed #FFB020; background: rgba(255,176,32,.12); border-radius: 4px; pointer-events: none; }
-.article-view .rgn { position: absolute; z-index: 3; border: 2px solid #FFB020; background: rgba(255,176,32,.12); border-radius: 4px; pointer-events: none; box-sizing: border-box; }
-.article-view .rgn .rgnb { position: absolute; left: -2px; top: -12px; width: 22px; height: 22px; border-radius: 9999px; background: #E69A00; color: #1A1200; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }
-.article-view .rgn.sel { border-width: 3px; box-shadow: 0 0 0 2px rgba(255,176,32,.35); background: rgba(255,176,32,.2); }
-.article-view .rgn.flash { animation: rgn-flash .6s ease-in-out 3; }
+.article-view .rband, .shot-view .rband { position: absolute; z-index: 5; border: 2px dashed #FFB020; background: rgba(255,176,32,.12); border-radius: 4px; pointer-events: none; }
+.article-view .rgn, .shot-view .rgn { position: absolute; z-index: 3; border: 2px solid #FFB020; background: rgba(255,176,32,.12); border-radius: 4px; pointer-events: none; box-sizing: border-box; }
+.article-view .rgn .rgnb, .shot-view .rgn .rgnb { position: absolute; left: -2px; top: -12px; width: 22px; height: 22px; border-radius: 9999px; background: #E69A00; color: #1A1200; font-size: 12px; font-weight: 700; line-height: 22px; text-align: center; }
+.article-view .rgn.sel, .shot-view .rgn.sel { border-width: 3px; box-shadow: 0 0 0 2px rgba(255,176,32,.35); background: rgba(255,176,32,.2); }
+.article-view .rgn.flash, .shot-view .rgn.flash { animation: rgn-flash .6s ease-in-out 3; }
 @keyframes rgn-flash { 50% { background: rgba(255,176,32,.55); } }
