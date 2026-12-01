@@ -8,6 +8,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 export type Project = {
   id: string
   video_url: string
+  media_type: 'video' | 'image' | 'article'
+  title: string | null
   created_at: string
 }
 

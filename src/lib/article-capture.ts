@@ -1,0 +1,59 @@
+import { getCloudflareContext } from '@opennextjs/cloudflare'
+import { getR2Object, putR2Object } from '@/lib/s3'
+
+/**
+ * 記事スクリーンショットの分割撮影（Cloudflare Worker: screenshot-worker）。
+ * 1枚撮りは撮影サービス側の描画上限(約16000px)で末尾が欠けるため、縦に分割して撮影し、
+ * プロジェクト作成時のスナップショットとして R2 に保存する（コメントの相対座標を固定するため）。
+ */
+export type ArticleMeta = { height: number; width: number; tileCount: number; capturedAt: string }
+
+const metaKey = (projectId: string) => `articles/${projectId}/meta.json`
+export const tileKey = (projectId: string, i: number) => `articles/${projectId}/tile${i}.png`
+
+export async function getArticleMeta(projectId: string): Promise<ArticleMeta | null> {
+  const buf = await getR2Object(metaKey(projectId))
+  return buf ? (JSON.parse(buf.toString('utf8')) as ArticleMeta) : null
+}
+
+export async function getArticleTile(projectId: string, i: number): Promise<Buffer | null> {
+  return getR2Object(tileKey(projectId, i))
+}
+
+async function callWorker(url: string): Promise<{ height: number; width: number; tiles: string[] }> {
+  const key = process.env.SCREENSHOT_WORKER_KEY
+  if (!key) throw new Error('screenshot worker not configured')
+  // 同一アカウントの workers.dev への fetch は 1042 で拒否されるため、サービスバインディングを優先する
+  let binding: { fetch: typeof fetch } | undefined
+  try { binding = (getCloudflareContext().env as { SCREENSHOT_WORKER?: { fetch: typeof fetch } }).SCREENSHOT_WORKER } catch {}
+  const base = process.env.SCREENSHOT_WORKER_URL
+  if (!binding && !base) throw new Error('screenshot worker not configured')
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 55000)
+  try {
+    const target = `${binding ? 'https://screenshot-worker' : base}/?url=${encodeURIComponent(url)}`
+    const res = await (binding ? binding.fetch.bind(binding) : fetch)(target, {
+      headers: { 'x-api-key': key },
+      signal: controller.signal,
+      cache: 'no-store',
+    })
+    const data = await res.json().catch(() => null)
+    if (!res.ok || !data?.tiles?.length) throw new Error(`worker failed: ${res.status} ${data?.error ?? ''}`.slice(0, 200))
+    return data
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** 既に保存済みなら再撮影しない。失敗時は例外（呼び出し側で thum.io にフォールバック）。 */
+export async function captureArticle(projectId: string, url: string): Promise<ArticleMeta> {
+  const existing = await getArticleMeta(projectId)
+  if (existing) return existing
+
+  const data = await callWorker(url)
+  await Promise.all(data.tiles.map((b64, i) => putR2Object(tileKey(projectId, i), Buffer.from(b64, 'base64'), 'image/png')))
+  const meta: ArticleMeta = { height: data.height, width: data.width, tileCount: data.tiles.length, capturedAt: new Date().toISOString() }
+  // meta は最後に書く（meta がある = 全タイル保存済み）
+  await putR2Object(metaKey(projectId), JSON.stringify(meta), 'application/json')
+  return meta
+}

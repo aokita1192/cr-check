@@ -16,6 +16,7 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith('/api/auth') ||
     pathname.startsWith('/api/video/') ||
     pathname.startsWith('/api/video-drive/') ||
+    pathname.startsWith('/api/screenshot') ||
     pathname.startsWith('/_next') ||
     pathname === '/favicon.ico'
   ) {

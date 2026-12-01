@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 import { verifyToken } from '@/lib/auth-token'
 
+
 export async function GET(request: NextRequest) {
   const projectId = request.nextUrl.searchParams.get('project_id')
   if (!projectId) {

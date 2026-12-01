@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 
+
 const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY ?? ''
 // Google APIキーは "AIza" で始まる
 const hasValidApiKey = GOOGLE_API_KEY.startsWith('AIza')

@@ -6,6 +6,7 @@ import { logUsage } from '@/lib/log-usage'
 const anthropic = new Anthropic()
 
 import type { AnnotationCheckResult } from '@/types/annotation'
+
 export type { AnnotationCheckResult }
 
 function extractBase64(dataUrl: string) {

@@ -13,6 +13,7 @@ type Region = { x1: number; y1: number; x2: number; y2: number }
 
 function parseComment(content: string): { text: string; region: Region | null } {
   let rest = content
+  if (rest.startsWith('[DONE]')) rest = rest.slice('[DONE]'.length) // 修正済みの印は共有画面では表示しない
   const cm = rest.match(/^\[C:\w+\]/)
   if (cm) rest = rest.slice(cm[0].length)
   let region: Region | null = null

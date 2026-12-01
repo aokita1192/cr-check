@@ -128,3 +128,41 @@
     @apply font-sans;
   }
 }
+/* ───── 記事チェック：記事の表示（実際の記事に近い明るい背景） ───── */
+.article-view { background: #fff; color: #1f2933; font-size: 16px; line-height: 2; word-break: break-word; position: relative; }
+.article-view h1 { font-size: 28px; line-height: 1.5; font-weight: 800; margin: 0 0 24px; }
+.article-view h2 { font-size: 22px; line-height: 1.5; font-weight: 800; margin: 40px 0 16px; padding: 4px 0 4px 16px; border-left: 5px solid #1f9d55; }
+.article-view h3 { font-size: 18px; font-weight: 700; margin: 28px 0 10px; }
+.article-view p, .article-view li { margin: 0 0 16px; position: relative; }
+.article-view div.box { background: #e8f5ec; border: 1px solid #cfe8d8; border-radius: 10px; padding: 8px 20px; margin: 0 0 20px; }
+.article-view div.box p { margin: 8px 0; }
+.article-view img { max-width: 100%; height: auto; border-radius: 8px; }
+.article-view a { color: #1a6fd1; text-decoration: underline; text-underline-offset: 2px; }
+.article-view a.cta { color: #fff; background: #f0891c; display: block; text-align: center; font-weight: 700; padding: 18px 12px; border-radius: 10px; text-decoration: none; }
+.article-view header { padding: 14px 24px; border-bottom: 1px solid #e5e7eb; font-weight: 800; }
+.article-view [data-pid] { scroll-margin-top: 80px; }
+.article-view.compact { font-size: 13px; line-height: 1.9; }
+.article-view.compact h1 { font-size: 22px; }
+.article-view.compact h2 { font-size: 17px; }
+.article-view.select-mode { cursor: text; user-select: text; }
+.article-view.select-mode ::selection { background: rgba(255,176,32,.45); }
+.article-view mark.acm { color: inherit; padding: 1px 0; border-radius: 2px; }
+.article-view mark.acm-human { background: rgba(255,176,32,.22); border-bottom: 2px solid #FFB020; }
+.article-view mark.acm-ai { background: rgba(111,76,255,.18); border-bottom: 2px solid #6F4CFF; }
+.article-view mark.acm.sel { outline: 2px solid #FFB020; outline-offset: 1px; }
+.article-view mark.acm.flash { animation: acm-flash .6s ease-in-out 3; }
+@keyframes acm-flash { 50% { background: rgba(255,176,32,.75); } }
+.article-view .acb { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 9999px; font-size: 11px; font-weight: 700; line-height: 1; margin-right: 3px; vertical-align: 1px; color: #fff; }
+.article-view .acb-human { background: #E69A00; color: #1A1200; }
+.article-view .acb-ai { background: #6F4CFF; }
+.article-view p.para-sel, .article-view li.para-sel, .article-view h2.para-sel, .article-view h1.para-sel { background: #FFF3DC; border-radius: 4px; }
+.article-view .pin { position: absolute; left: -34px; top: 4px; width: 24px; height: 24px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; line-height: 1; color: #fff; }
+.article-view .pin + .pin { top: 32px; }
+.article-view .pin-human { background: #FFB020; color: #1A1200; }
+.article-view .pin-ai { background: #6F4CFF; }
+.article-view .pin-open { background: #8F95A3; color: #fff; }
+.article-view .pin-done { background: #1f9d55; color: #fff; }
+.article-view .pin-reopen { background: #e5484d; color: #fff; }
+.article-view .pin.sel { box-shadow: 0 0 0 3px #FFB020; }
+.article-view ins.diff { background: rgba(31,157,85,.18); border-bottom: 2px solid #1f9d55; text-decoration: none; }
+.article-view.pad-gutter { padding-left: 44px; }

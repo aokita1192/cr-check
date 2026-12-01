@@ -2,7 +2,7 @@
 
 import { useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
-import { Upload, Film, Link2, PlayCircle, Globe, Image as ImageIcon, ArrowRight } from 'lucide-react'
+import { Upload, Film, Link2, PlayCircle, Globe, Image as ImageIcon, ArrowRight, FileText, Check } from 'lucide-react'
 import UserMenu from '@/components/UserMenu'
 
 type MainTab = 'video' | 'article' | 'banner'
@@ -33,10 +33,11 @@ export default function Home() {
   const [urlLoading, setUrlLoading] = useState(false)
   const [urlError, setUrlError] = useState<string | null>(null)
 
-  // 記事URL
-  const [articleUrl, setArticleUrl] = useState('')
-  const [articleLoading, setArticleLoading] = useState(false)
-  const [articleError, setArticleError] = useState<string | null>(null)
+  // 記事チェック（本文取得方式）
+  const [acUrl, setAcUrl] = useState('')
+  const [acKind, setAcKind] = useState<'moving' | 'car'>('moving')
+  const [acLoading, setAcLoading] = useState(false)
+  const [acError, setAcError] = useState<string | null>(null)
 
   // バナー画像
   const [imageFile, setImageFile] = useState<File | null>(null)
@@ -99,24 +100,24 @@ export default function Home() {
     }
   }
 
-  // ---- 記事URL ----
-  const handleArticleSubmit = async () => {
-    const trimmed = articleUrl.trim()
+  // ---- 記事チェック ----
+  const handleArticleCheckSubmit = async () => {
+    const trimmed = acUrl.trim()
     if (!trimmed) return
-    setArticleLoading(true)
-    setArticleError(null)
+    setAcLoading(true)
+    setAcError(null)
     try {
-      const res = await fetch('/api/projects', {
+      const res = await fetch('/api/article-check/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ video_url: trimmed, media_type: 'article' }),
+        body: JSON.stringify({ url: trimmed, regulation: acKind }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || '作成に失敗しました')
-      router.push(`/project/${data.projectId}`)
+      router.push(`/article/${data.id}`)
     } catch (err) {
-      setArticleError(err instanceof Error ? err.message : 'エラーが発生しました')
-      setArticleLoading(false)
+      setAcError(err instanceof Error ? err.message : 'エラーが発生しました')
+      setAcLoading(false)
     }
   }
 
@@ -156,7 +157,7 @@ export default function Home() {
 
   const mainTabs: { id: MainTab; label: string; icon: React.ReactNode }[] = [
     { id: 'video', label: '動画', icon: <Film className="w-[18px] h-[18px]" aria-hidden /> },
-    { id: 'article', label: '記事', icon: <Globe className="w-[18px] h-[18px]" aria-hidden /> },
+    { id: 'article', label: '記事', icon: <FileText className="w-[18px] h-[18px]" aria-hidden /> },
     { id: 'banner', label: 'バナー', icon: <ImageIcon className="w-[18px] h-[18px]" aria-hidden /> },
   ]
 
@@ -220,7 +221,7 @@ export default function Home() {
       <header className="h-14 shrink-0 px-5 flex items-center justify-between border-b border-[#2A2E37] bg-[#16181D]">
         <div className="flex items-center gap-2.5">
           <Film className="w-5 h-5 text-[#A794FF]" aria-hidden />
-          <span className="text-[15px] font-bold">修正指示共有ツール</span>
+          <span className="text-[15px] font-bold">記事・動画チェックツール</span>
         </div>
         <UserMenu />
       </header>
@@ -306,22 +307,34 @@ export default function Home() {
           {mainTab === 'article' && (
             <>
               <div className="flex flex-col gap-2">
-                <label htmlFor="article-url" className="text-sm font-medium">記事・WebサイトのURL</label>
+                <label htmlFor="ac-url" className="text-sm font-medium">記事のURL</label>
                 <div className="relative">
                   <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-[#8F95A3]" aria-hidden />
                   <input
-                    id="article-url" type="url" value={articleUrl}
-                    onChange={(e) => setArticleUrl(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && handleArticleSubmit()}
-                    placeholder="https://example.com/article"
+                    id="ac-url" type="url" value={acUrl}
+                    onChange={(e) => setAcUrl(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && handleArticleCheckSubmit()}
+                    placeholder="https://halesee-hikkoshi.jp/howto/..."
                     className={`${inputCls} pl-11 pr-4`}
                   />
                 </div>
-                <span className="text-[13px] text-[#8F95A3]">チェックしたいWebサイトのURLを入力してください</span>
+                <span className="text-[13px] text-[#8F95A3]">記事の本文を取得して、範囲を選んでコメントしたり、AIでレギュレーションを確認したりできます（許可されたドメインのみ）</span>
               </div>
-              {errMsg({ msg: articleError, })}
-              {primaryBtn({ onClick: handleArticleSubmit, disabled: !articleUrl.trim() || articleLoading, busy: articleLoading,
-                label: "URLを追加して開始", busyLabel: "作成中...", hint: "URLを入力すると追加できます", })}
+              <fieldset className="flex flex-col gap-2">
+                <legend className="text-sm font-medium mb-2">レギュレーション</legend>
+                <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="レギュレーション">
+                  {([['moving', '引越し'], ['car', '車買取']] as const).map(([k, label]) => (
+                    <button key={k} type="button" role="radio" aria-checked={acKind === k} onClick={() => setAcKind(k)}
+                      className={`relative h-[60px] rounded-xl border-2 text-[15px] font-bold transition-colors ${focus} ${acKind === k ? 'border-[#6F4CFF] bg-[#6F4CFF]/10' : 'border-[#2A2E37] bg-[#16181D] text-[#B4B9C4] hover:border-[#3A3F4B]'}`}>
+                      {label}
+                      {acKind === k && <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-[#6F4CFF] text-white inline-flex items-center justify-center"><Check className="w-3 h-3" strokeWidth={3} aria-hidden /></span>}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+              {errMsg({ msg: acError, })}
+              {primaryBtn({ onClick: handleArticleCheckSubmit, disabled: !acUrl.trim() || acLoading, busy: acLoading,
+                label: "記事チェックを開始", busyLabel: "記事を取得中...", hint: "URLを入力すると開始できます", })}
             </>
           )}
 

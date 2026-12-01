@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { verifyToken } from '@/lib/auth-token'
 
+
 const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? 'aokita@mota.inc')
   .split(',').map(e => e.trim().toLowerCase())
 

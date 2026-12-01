@@ -21,11 +21,16 @@ export default async function ProjectPage({ params }: Props) {
 
   if (error || !project) notFound()
 
-  const videoUrl = resolveVideoUrl(id, project.video_url)
+  const mediaType = project.media_type ?? 'video'
+  const videoUrl = mediaType === 'video'
+    ? resolveVideoUrl(id, project.video_url)
+    : mediaType === 'article'
+      ? `/api/screenshot?url=${encodeURIComponent(project.video_url)}`
+      : project.video_url
 
   return (
     <main className="min-h-screen bg-zinc-950 text-white">
-      <VideoReviewPanel projectId={id} videoUrl={videoUrl} />
+      <VideoReviewPanel projectId={id} videoUrl={videoUrl} mediaType={mediaType} />
     </main>
   )
 }

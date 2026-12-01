@@ -55,7 +55,7 @@ function LoginForm() {
             <Film className="w-7 h-7" aria-hidden />
           </div>
           <div>
-            <h1 className="text-[26px] font-bold leading-tight">修正指示共有ツール</h1>
+            <h1 className="text-[26px] font-bold leading-tight">記事・動画チェックツール</h1>
             <p className="mt-2 text-sm text-[#B4B9C4]">クリエイティブチェック（社内向け）</p>
           </div>
         </div>

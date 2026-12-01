@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 
+
 function getAdminClient() {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? ''
   if (!key.startsWith('eyJ')) return null

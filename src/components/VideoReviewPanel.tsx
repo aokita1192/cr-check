@@ -12,31 +12,14 @@ import type { DetectResult } from '@/app/api/detect-car/route'
 import type { EvidenceCheckResult } from '@/app/api/check-evidence/route'
 import type { AnnotationCheckResult } from '@/types/annotation'
 import UserMenu from '@/components/UserMenu'
+import FixedToggleButton from '@/components/FixedToggleButton'
+import { buildEditedContent, parseComment, toggleDoneContent, type Region } from '@/lib/video-comment'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const ReactPlayer = dynamic(() => import('react-player'), { ssr: false }) as any
 
 type Props = { projectId: string; videoUrl: string; mediaType?: 'video' | 'image' | 'article' }
 type PlayerMode = 'native' | 'react-player' | 'drive-file' | 'drive-folder'
-type Region = { x1: number; y1: number; x2: number; y2: number }
-
-// コメント内容をパース: [REPLY:uuid][C:xxx][R:x1,y1,x2,y2]テキスト
-function parseComment(content: string): { text: string; region: Region | null; replyTo: string | null } {
-  let rest = content
-  let replyTo: string | null = null
-  const rm2 = rest.match(/^\[REPLY:([^\]]+)\]/)
-  if (rm2) { replyTo = rm2[1]; rest = rest.slice(rm2[0].length) }
-  const cm = rest.match(/^\[C:\w+\]/)
-  if (cm) rest = rest.slice(cm[0].length)
-  let region: Region | null = null
-  const rm = rest.match(/^\[R:([\d.,]+)\]/)
-  if (rm) {
-    const parts = rm[1].split(',').map(Number)
-    region = { x1: parts[0], y1: parts[1], x2: parts[2], y2: parts[3] }
-    rest = rest.slice(rm[0].length)
-  }
-  return { text: rest, region, replyTo }
-}
 
 function getPlayerMode(url: string): PlayerMode {
   if (url.startsWith('/api/video/') || url.startsWith('/api/video-drive/')) return 'native'
@@ -234,6 +217,9 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
   const [imgLoading, setImgLoading] = useState(true)
   const [imgError, setImgError] = useState(false)
   const [imgTruncated, setImgTruncated] = useState(false)
+  // 記事: 分割撮影したタイル画像（縦に並べて表示）。取得失敗時は videoUrl（1枚撮り）にフォールバック
+  const [articleTiles, setArticleTiles] = useState<{ urls: string[]; source: 'worker' | 'fallback' } | null>(null)
+  const tilesLoadedRef = useRef(0)
   const [loadingPct, setLoadingPct] = useState(0)
 
   // コメント返信
@@ -253,6 +239,17 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
     setImgTruncated(false)
     setLoadingPct(0)
   }, [videoUrl, isStaticMedia])
+
+  useEffect(() => {
+    if (mediaType !== 'article') return
+    let cancelled = false
+    tilesLoadedRef.current = 0
+    fetch(`/api/article-tiles?project=${projectId}`)
+      .then(r => r.ok ? r.json() : Promise.reject(new Error(String(r.status))))
+      .then(d => { if (!cancelled) setArticleTiles({ urls: d.tiles, source: d.source }) })
+      .catch(() => { if (!cancelled) setArticleTiles({ urls: [videoUrl], source: 'fallback' }) })
+    return () => { cancelled = true }
+  }, [mediaType, projectId, videoUrl])
 
   useEffect(() => {
     if (!imgLoading) { setLoadingPct(100); return }
@@ -398,18 +395,20 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
   }, [])
 
   const handleEditSubmit = useCallback(async (c: Comment) => {
-    const { region } = parseComment(c.content)
-    const regionPart = region
-      ? `[R:${region.x1.toFixed(3)},${region.y1.toFixed(3)},${region.x2.toFixed(3)},${region.y2.toFixed(3)}]`
-      : ''
     await fetch('/api/comments', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ id: c.id, content: `[C:red]${regionPart}${editContent.trim()}` }),
+      body: JSON.stringify({ id: c.id, content: buildEditedContent(c.content, editContent) }),
     })
     setEditingId(null)
     fetchComments()
   }, [editContent, fetchComments])
+
+  const handleToggleDone = useCallback(async (c: Comment) => {
+    const content = toggleDoneContent(c.content)
+    await fetch('/api/comments', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: c.id, content }) })
+    fetchComments()
+  }, [fetchComments])
 
   const handleDelete = useCallback(async (e: React.MouseEvent, id: string) => {
     e.stopPropagation()
@@ -628,6 +627,9 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
   }
 
   const topComments = comments.filter(c => !parseComment(c.content).replyTo)
+  // 番号は保存せず、作成順（削除したものを除く）から毎回計算する
+  const commentNumber = new Map(
+    [...topComments].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()).map((c, i) => [c.id, i + 1] as const))
   const markerPcts = duration > 0 && !isStaticMedia
     ? topComments.map(c => Math.min(100, (c.time_sec / duration) * 100))
     : []
@@ -743,21 +745,26 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
                     </div>
                   </div>
                 )}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  key={videoUrl}
-                  src={videoUrl}
-                  alt="記事スクリーンショット"
-                  className="block w-full"
-                  style={{ display: imgLoading ? 'none' : 'block' }}
-                  onLoad={(e) => {
-                    setImgLoading(false)
-                    // 撮影サービスの高さ上限(16000px)に達している場合は記事の末尾が欠けている
-                    setImgTruncated(e.currentTarget.naturalHeight >= 15900)
-                    if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0
-                  }}
-                  onError={() => { setImgLoading(false); setImgError(true) }}
-                />
+                {articleTiles?.urls.map((src, i, all) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={src}
+                    src={src}
+                    alt={`記事スクリーンショット ${i + 1}/${all.length}`}
+                    className="block w-full"
+                    style={{ display: imgLoading ? 'none' : 'block' }}
+                    onLoad={(e) => {
+                      // 1枚撮りフォールバックが撮影サービスの高さ上限(16000px)に達している場合は末尾が欠けている
+                      if (articleTiles.source === 'fallback' && e.currentTarget.naturalHeight >= 15900) setImgTruncated(true)
+                      tilesLoadedRef.current += 1
+                      if (tilesLoadedRef.current >= all.length) {
+                        setImgLoading(false)
+                        if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0
+                      }
+                    }}
+                    onError={() => { setImgLoading(false); setImgError(true) }}
+                  />
+                ))}
                 {imgError && (
                   <div className="py-24 text-center text-sm text-red-400">
                     記事の読み込みに失敗しました。時間をおいて再読み込みしてください。
@@ -1410,7 +1417,7 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
                 ? new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
                 : a.time_sec - b.time_sec)
               .map(c => {
-                const { text, region } = parseComment(c.content)
+                const { text, region, done } = parseComment(c.content)
                 const selected = hoveredCommentId === c.id
                 const replies = comments
                   .filter(r => parseComment(r.content).replyTo === c.id)
@@ -1430,6 +1437,7 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
                       }`}
                     >
                       <div className="flex items-center gap-2">
+                        <span className={`w-7 h-7 shrink-0 rounded-full bg-[#FFB020] text-[#1A1200] text-[13px] font-bold inline-flex items-center justify-center ${done ? 'opacity-60' : ''}`} aria-label={`コメント ${commentNumber.get(c.id)}`}>{commentNumber.get(c.id)}</span>
                         {!isStaticMedia && (
                           <button
                             type="button"
@@ -1472,6 +1480,8 @@ export default function VideoReviewPanel({ projectId, videoUrl, mediaType = 'vid
                       ) : (
                         <p className="text-sm whitespace-pre-wrap leading-relaxed">{text}</p>
                       )}
+
+                      {editingId !== c.id && <div><FixedToggleButton done={done} onToggle={() => handleToggleDone(c)} /></div>}
 
                       {selected && region && <div className="text-xs text-[#FFB020]">選択中：動画上に範囲を表示しています</div>}
                     </div>

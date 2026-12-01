@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3'
 import { supabase } from '@/lib/supabase'
-import { Readable } from 'stream'
 
 const r2 = new S3Client({
   region: 'auto',
@@ -54,8 +53,7 @@ export async function GET(
       headers.set('Content-Range', r2Response.ContentRange)
     }
 
-    const nodeReadable = r2Response.Body as Readable
-    const webStream = Readable.toWeb(nodeReadable) as ReadableStream
+    const webStream = r2Response.Body as unknown as ReadableStream
 
     return new NextResponse(webStream, {
       status: range ? 206 : 200,

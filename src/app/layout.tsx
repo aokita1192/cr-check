@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "修正指示共有ツール",
+  title: "記事・動画チェックツール",
   description: "タイムスタンプ付きコメントで動画を共有・レビュー",
 };
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { signToken } from '@/lib/auth-token'
 
+
 const ALLOWED_EMAILS = (process.env.ALLOWED_EMAILS ?? 'aokita@mota.inc')
   .split(',').map(e => e.trim().toLowerCase())
 
