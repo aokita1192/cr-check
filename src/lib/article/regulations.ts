@@ -2,7 +2,7 @@ import type { RegulationKind } from './types'
 
 // 台本チェック（CRチェック/app.py の SERVICES）と同じ Google スプレッドシートを参照する。
 export const REGULATION_SOURCES: Record<RegulationKind, { label: string; sheetId: string; gid: string }> = {
-  moving: { label: '引越し', sheetId: '1qUy2FJ9YA1XULzEEzDrQoLMhLpwg0wDd3_WfNHhYzxM', gid: '1861068633' },
+  moving: { label: '引越し', sheetId: '1qUy2FJ9YA1XULzEEzDrQoLMhLpwg0wDd3_WfNHhYzxM', gid: '29362933' },
   car: { label: '車買取', sheetId: '1fEFmeeEVk2jeL3Z3MnZZ82ixaPVSDSXaTP60LDakZjY', gid: '0' },
 }
 
@@ -33,7 +33,7 @@ export function parseCsv(text: string): string[][] {
   return rows
 }
 
-const DETAIL_COLS = ['ルール（判定基準）', 'チェックポイント詳細']
+const DETAIL_COLS = ['ルール（判定基準）', 'ルール（チェックポイント詳細）', 'チェックポイント詳細']
 
 /** 台本チェックの get_regulations と同じ規則で、シートの CSV をプロンプト用テキストにする。 */
 export function csvToRegulationText(csv: string): string {
@@ -43,7 +43,7 @@ export function csvToRegulationText(csv: string): string {
   const header = rows[headerIdx].map(c => c.trim())
   const col = (names: string[]) => header.findIndex(h => names.includes(h))
   const iDetail = col(DETAIL_COLS)
-  const iNo = col(['No'])
+  const iNo = col(['No', 'No.'])
   const iCat = col(['分類', 'カテゴリ'])
   const iItem = col(['項目', 'チェック項目'])
   const iOk = col(['OK例'])

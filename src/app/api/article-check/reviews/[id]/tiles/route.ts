@@ -21,7 +21,15 @@ export async function GET(req: NextRequest, { params }: Ctx<{ id: string }>) {
       if (!buf) return NextResponse.json({ error: 'not found' }, { status: 404 })
       return new NextResponse(new Uint8Array(buf), { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=86400, immutable' } })
     }
-    const meta = (await getArticleMeta(id)) ?? (await captureArticle(id, review.url))
+    let meta = await getArticleMeta(id)
+    if (!meta) {
+      try { meta = await captureArticle(id, review.url) }
+      catch (e) {
+        console.error('[article-check] screenshot failed', e)
+        const msg = e instanceof Error ? e.message : String(e)
+        return NextResponse.json({ error: `スクリーンショットを取得できませんでした（${msg.slice(0, 120)}）` }, { status: 502 })
+      }
+    }
     return NextResponse.json({
       height: meta.height, width: meta.width,
       tiles: Array.from({ length: meta.tileCount }, (_, i) => `/api/article-check/reviews/${id}/tiles?tile=${i}`),

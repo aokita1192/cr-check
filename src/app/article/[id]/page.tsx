@@ -36,8 +36,8 @@ export default function ArticleReviewPage() {
   const [adding, setAdding] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [copied, setCopied] = useState<'url' | 'all' | null>(null)
-  const [shotFailed, setShotFailed] = useState(false)
-  const onShotError = useCallback(() => setShotFailed(true), [])
+  const [shotFailed, setShotFailed] = useState<string | null>(null)
+  const onShotError = useCallback((reason: string) => setShotFailed(reason), [])
   const articleRef = useRef<HTMLDivElement>(null)
   const prevFindingCount = useRef(0)
 
@@ -191,6 +191,7 @@ export default function ArticleReviewPage() {
           <div className="flex-1 min-h-0 overflow-y-auto bg-[#E9ECEF]" data-testid="article-scroll">
             {selectMode && !draft && <div className="sticky top-4 z-10 flex justify-center pointer-events-none"><span className="h-8 px-3.5 rounded-full bg-[#2B2100] border border-[#FFB020] text-[#FFB020] text-[13px] font-bold inline-flex items-center">ドラッグして指摘エリアを囲む</span></div>}
             <div ref={articleRef} className={`max-w-[1000px] mx-auto bg-white min-h-full ${shotFailed ? 'px-10 py-10' : ''}`}>
+              {shotFailed && <div role="alert" className="bg-[#FFF4E0] text-[#7A4B00] text-sm px-5 py-3 flex items-center gap-3"><span className="min-w-0">{shotFailed}。テキスト表示に切り替えています（デザインが崩れる場合があります）。</span><button type="button" onClick={() => location.reload()} className="shrink-0 h-8 px-3 rounded-md border border-[#C98A1A] font-bold">再読み込み</button></div>}
               {shotFailed
                 ? <ArticleBody html={data.first.html} marks={marks} regions={regions} selectMode={selectMode} onSelect={onSelect} selectedId={selectedId} flashId={flashId} badges="inline" />
                 : <ScreenshotBody reviewId={id} regions={regions.filter(r => r.region.shot)} selectMode={selectMode} onSelect={onSelect} selectedId={selectedId} flashId={flashId} onError={onShotError} />}

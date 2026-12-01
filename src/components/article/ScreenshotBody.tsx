@@ -15,7 +15,7 @@ export default function ScreenshotBody(p: {
   onSelect?: (s: Selection1) => void
   selectedId?: string | null
   flashId?: string | null
-  onError?: () => void
+  onError?: (reason: string) => void
 }) {
   const [meta, setMeta] = useState<Meta | null>(null)
   const [band, setBand] = useState<{ x1: number; y1: number; x2: number; y2: number } | null>(null)
@@ -25,9 +25,9 @@ export default function ScreenshotBody(p: {
   useEffect(() => {
     let live = true
     fetch(`/api/article-check/reviews/${p.reviewId}/tiles`)
-      .then(r => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(async r => { const j = await r.json().catch(() => null); if (!r.ok) throw new Error(j?.error ?? `HTTP ${r.status}`); return j })
       .then((m: Meta) => { if (live) setMeta(m) })
-      .catch(() => { if (live) onError?.() })
+      .catch((e: Error) => { if (live) onError?.(e.message) })
     return () => { live = false }
   }, [p.reviewId, onError])
 
