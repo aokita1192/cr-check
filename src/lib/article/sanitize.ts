@@ -28,7 +28,7 @@ export function sanitizeArticleHtml(html: string, baseUrl?: string): string {
     transformTags: {
       a: (tagName, attribs) => ({
         tagName,
-        attribs: { ...(attribs.href ? { href: absolutize(attribs.href, baseUrl) } : {}), target: '_blank', rel: 'noopener noreferrer nofollow' },
+        attribs: { ...(attribs.class ? { class: attribs.class } : {}), ...(attribs.href ? { href: absolutize(attribs.href, baseUrl) } : {}), target: '_blank', rel: 'noopener noreferrer nofollow' },
       }),
       img: (tagName, attribs) => ({
         tagName,
@@ -93,10 +93,10 @@ function removeChrome(el: Element) {
  * main（無ければ body）の中の最初の article（関連記事の article は除く）を本文とみなし、
  * その中のメニュー・著者情報・前後の記事・関連記事などを除く。見つからなければ全体をそのまま使う。
  */
-export function extractArticleHtml(rawHtml: string): string {
+export function extractArticle(rawHtml: string): { html: string; css: string } {
   const doc = parseDocument(rawHtml)
   const root = getElementsByTagName('main', doc.children, true)[0] ?? getElementsByTagName('body', doc.children, true)[0]
-  if (!root) return rawHtml
+  if (!root) return { html: rawHtml, css: '' }
   const articles = getElementsByTagName('article', root.children, true)
     .filter(a => !CHROME_CLASS.test(attrClass(a)))
   // 他の article の中にある article（関連記事など）は本文ではない
@@ -104,15 +104,72 @@ export function extractArticleHtml(rawHtml: string): string {
     for (let p = a.parent; p; p = p.parent) if ((p as Element).name === 'article') return false
     return true
   })
-  if (!main) return rawHtml
+  if (!main) return { html: rawHtml, css: '' }
   // タイトル・日付（c-contents-header など）と本文を含む article ごと使う
   const copy = parseDocument(render(main, { encodeEntities: 'utf8' }))
   const top = copy.children.find(c => c.type === 'tag') as Element | undefined
-  if (!top) return rawHtml
+  if (!top) return { html: rawHtml, css: '' }
+  // 記事に埋め込まれた <style>（宣伝ボックスなど）は、あとで安全な範囲だけ使うため先に集める
+  const css = getElementsByTagName('style', top.children, true).map(el => textContent(el)).join('\n')
   removeChrome(top)
-  return render(top.children, { encodeEntities: 'utf8' })
+  return { html: render(top.children, { encodeEntities: 'utf8' }), css }
+}
+
+export function extractArticleHtml(rawHtml: string): string { return extractArticle(rawHtml).html }
+
+const UNSAFE_DECL = /url\s*\(|expression\s*\(|javascript:|behavior\s*:|-moz-binding|@import|<\/?style/i
+const SELECTOR_OK = /^[\w\s.>+~:\-,()"'=\[\]*]+$/
+
+/** ルール1つを検査する。本文に存在するクラスだけを対象にしたセレクタだけ残し、`.article-view` の下に限定する。 */
+function scopeRule(prelude: string, body: string, classes: Set<string>): string | null {
+  const decls = body.split(';').map(d => d.trim()).filter(d => d && !UNSAFE_DECL.test(d))
+  if (!decls.length) return null
+  const sels = prelude.split(',').map(x => x.trim()).filter(x => {
+    if (!x || !SELECTOR_OK.test(x) || /(^|[\s>+~])(html|body)\b|:root/i.test(x)) return false
+    const cls = [...x.matchAll(/\.([\w-]+)/g)].map(m => m[1])
+    return cls.length > 0 && cls.every(c => classes.has(c))
+  })
+  if (!sels.length) return null
+  return `${sels.map(x => `.article-view ${x}`).join(',')}{${decls.join(';')}}`
+}
+
+function scopeBlock(css: string, classes: Set<string>): string {
+  let out = ''
+  let i = 0
+  while (i < css.length) {
+    const open = css.indexOf('{', i)
+    if (open < 0) break
+    let depth = 1, j = open + 1
+    while (j < css.length && depth > 0) { if (css[j] === '{') depth++; else if (css[j] === '}') depth--; j++ }
+    const prelude = css.slice(i, open).trim()
+    const inner = css.slice(open + 1, j - 1)
+    i = j
+    if (prelude.startsWith('@media') || prelude.startsWith('@supports')) {
+      const kept = scopeBlock(inner, classes)
+      if (kept && !UNSAFE_DECL.test(prelude)) out += `${prelude}{${kept}}`
+    } else if (!prelude.startsWith('@')) {
+      const r = scopeRule(prelude, inner, classes)
+      if (r) out += r
+    }
+  }
+  return out
+}
+
+/**
+ * 記事に埋め込まれたCSSのうち、安全な範囲だけを残す（宣伝ボックスなどの見た目のため）。
+ * 本文に存在するクラスだけを対象にしたルールに限り、url() や @import など外部への通信につながるものは除く。
+ */
+export function scopeArticleCss(css: string, cleanHtml: string): string {
+  if (!css.trim()) return ''
+  const classes = new Set([...cleanHtml.matchAll(/class="([^"]*)"/g)].flatMap(m => m[1].split(/\s+/)).filter(Boolean))
+  return scopeBlock(css.replace(/\/\*[\s\S]*?\*\//g, ''), classes)
 }
 
 export function htmlToSnapshotParts(rawHtml: string, baseUrl?: string) {
-  return paragraphize(sanitizeArticleHtml(extractArticleHtml(rawHtml), baseUrl))
+  const { html: body, css } = extractArticle(rawHtml)
+  const clean = sanitizeArticleHtml(body, baseUrl)
+  const parts = paragraphize(clean)
+  const scoped = scopeArticleCss(css, clean)
+  // <style> は段落の外（先頭）に置くので、段落のテキストや位置には影響しない
+  return scoped ? { ...parts, html: `<style data-article-css>${scoped}</style>${parts.html}` } : parts
 }

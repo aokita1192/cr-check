@@ -3,7 +3,7 @@ import { numberComments } from '../numbering'
 import { buildAnchor, locate } from '../anchor'
 import { dedupeFindings, findingKey, releaseFindings, validateFindings, type RawFinding } from '../findings'
 import { applyFixCheck, toggleManual } from '../transitions'
-import { htmlToSnapshotParts, extractArticleHtml } from '../sanitize'
+import { htmlToSnapshotParts, extractArticleHtml, scopeArticleCss } from '../sanitize'
 import { checkArticleUrl } from '../domains'
 import { mapParagraphs, diffRanges } from '../compare'
 import { AFTER_HTML, BEFORE_HTML } from '../fixture'
@@ -187,5 +187,38 @@ describe('本文の取り出し', () => {
   it('article が無いページは全体をそのまま使う', () => {
     const html = '<body><p>本文だけ</p></body>'
     expect(extractArticleHtml(html)).toBe(html)
+  })
+})
+
+describe('リンクのクラス', () => {
+  it('リンクのクラスは残し、href と rel は安全な形にする', () => {
+    const { html } = htmlToSnapshotParts('<p><a class="btn" href="javascript:alert(1)" onclick="x()">A</a><a class="btn" href="/x">B</a></p>', 'https://halesee-hikkoshi.jp/a/')
+    expect(html).toContain('class="btn"')
+    expect(html).toContain('href="https://halesee-hikkoshi.jp/x"')
+    expect(html).not.toMatch(/javascript:|onclick/)
+  })
+})
+
+describe('記事に埋め込まれたCSS', () => {
+  const css = `/* c */ .promo { padding: 8px; background: url(https://evil.test/x.png); color: red }
+    .promo__title, .other { font-size: 20px }
+    @media (max-width: 600px) { .promo { padding: 4px } body { margin: 0 } }
+    @import url(https://evil.test/a.css);
+    body { background: black } .article-view .x { color: blue } .unknown { color: red }
+    .promo::before { content: "x"; behavior: url(x) }`
+  const html = '<div class="promo"><p class="promo__title">T</p></div>'
+  it('本文にあるクラスだけを、.article-view の下に限定して残す。外部への通信は除く', () => {
+    const out = scopeArticleCss(css, html)
+    expect(out).toContain('.article-view .promo{padding: 8px;color: red}')
+    expect(out).toContain('.article-view .promo__title{font-size: 20px}')
+    expect(out).toContain('@media (max-width: 600px){.article-view .promo{padding: 4px}}')
+    expect(out).toContain('.article-view .promo::before{content: "x"}')
+    expect(out).not.toMatch(/url\(|@import|body|unknown|evil/)
+  })
+  it('スナップショットでは先頭に <style> が付き、段落には影響しない', () => {
+    const page = `<main><article><div class="promo"><p>無料</p></div><style>.promo{color:red}</style></article></main>`
+    const { html: h, paragraphs } = htmlToSnapshotParts(page)
+    expect(h.startsWith('<style data-article-css>.article-view .promo{color:red}</style>')).toBe(true)
+    expect(paragraphs.map(p => p.text)).toEqual(['無料'])
   })
 })
