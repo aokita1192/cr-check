@@ -1,6 +1,6 @@
-/** 許可ドメイン（SSRF対策）。環境変数 ARTICLE_ALLOWED_DOMAINS（カンマ区切り）。初期値は halesee-hikkoshi.jp。 */
+/** 許可ドメイン。環境変数 ARTICLE_ALLOWED_DOMAINS（カンマ区切り）を設定したときだけ制限する。未設定なら制限なし（内部アドレスは常に拒否）。 */
 export function allowedDomains(): string[] {
-  return (process.env.ARTICLE_ALLOWED_DOMAINS ?? 'halesee-hikkoshi.jp')
+  return (process.env.ARTICLE_ALLOWED_DOMAINS ?? '')
     .split(',').map(s => s.trim().toLowerCase()).filter(Boolean)
 }
 
@@ -17,7 +17,7 @@ export function checkArticleUrl(input: string, allow: string[] = allowedDomains(
   if (host === 'localhost' || host.includes(':') || PRIVATE_V4.some(r => r.test(host)) || /^\d+\.\d+\.\d+\.\d+$/.test(host)) {
     return { ok: false, reason: 'このURLは取得できません' }
   }
-  const ok = allow.some(d => host === d || host.endsWith('.' + d))
+  const ok = allow.length === 0 || allow.some(d => host === d || host.endsWith('.' + d))
   if (!ok) return { ok: false, reason: `許可されていないドメインです（許可：${allow.join('、')}）` }
   return { ok: true, url: u }
 }

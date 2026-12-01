@@ -38,7 +38,8 @@ export function anthropicClient(): AiClient {
         info = `stop:${res.stop_reason} blocks:${res.content.map(b => b.type).join(',')} out:${res.usage?.output_tokens}`
         if (res.stop_reason === 'max_tokens') console.warn(`[article-ai] output hit max_tokens (${info})`)
       } catch (e) {
-        if (signal.aborted || !text.trim()) throw e
+        if (signal.aborted) throw e
+        if (!text.trim()) throw soft.signal.aborted ? new AiTimeoutError('timeout (no output before soft deadline)') : e
         console.warn(`[article-ai] soft deadline reached; using partial output (${text.length} chars)`)
       } finally {
         clearTimeout(timer)
