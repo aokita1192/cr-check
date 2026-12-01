@@ -15,21 +15,35 @@ export interface AiClient {
 }
 
 const MODEL = 'claude-sonnet-5'
+const SOFT_LIMIT_MS = 80_000
 
 export function anthropicClient(): AiClient {
   const anthropic = new Anthropic() // APIキーは環境変数。ブラウザへは渡さない
   return {
     async call({ system, user, schema, signal }) {
-      // 既存の他機能と同じく、テキストで返させる。出力はJSONスキーマで固定し、サーバー側で検証する。
-      const res = await anthropic.messages.create({
-        model: MODEL,
-        max_tokens: 16000, // 台本チェックと同じ。長い記事で指摘が多くても途中で切れにくくする
-        system: `${system}\n\n<JSON形式>\n出力は次のJSONスキーマに合う JSON オブジェクト1つだけにします。前置き・説明・コードブロック記号は書きません。\n${JSON.stringify(schema)}\n</JSON形式>`,
-        messages: [{ role: 'user', content: user }],
-      }, { signal })
-      const text = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map(b => b.text).join('')
-      const info = `stop:${res.stop_reason} blocks:${res.content.map(b => b.type).join(',')} out:${res.usage?.output_tokens}`
-      if (res.stop_reason === 'max_tokens') console.warn(`[article-ai] output hit max_tokens (${info})`)
+      // ストリームで受け取る。時間内に終わらなくても、それまでに出た分を使えるようにする。
+      const sys = `${system}\n\n<JSON形式>\n出力は次のJSONスキーマに合う JSON オブジェクト1つだけにします。前置き・説明・コードブロック記号は書きません。\n${JSON.stringify(schema)}\n</JSON形式>`
+      const soft = new AbortController() // 外側のタイムアウトより先に打ち切り、途中までの出力を拾う
+      const onAbort = () => soft.abort()
+      signal.addEventListener('abort', onAbort)
+      const timer = setTimeout(() => soft.abort(), SOFT_LIMIT_MS)
+      let text = ''
+      let info = 'stop:aborted'
+      try {
+        const stream = anthropic.messages.stream({
+          model: MODEL, max_tokens: 16000, system: sys, messages: [{ role: 'user', content: user }],
+        }, { signal: soft.signal })
+        stream.on('text', t => { text += t })
+        const res = await stream.finalMessage()
+        info = `stop:${res.stop_reason} blocks:${res.content.map(b => b.type).join(',')} out:${res.usage?.output_tokens}`
+        if (res.stop_reason === 'max_tokens') console.warn(`[article-ai] output hit max_tokens (${info})`)
+      } catch (e) {
+        if (signal.aborted || !text.trim()) throw e
+        console.warn(`[article-ai] soft deadline reached; using partial output (${text.length} chars)`)
+      } finally {
+        clearTimeout(timer)
+        signal.removeEventListener('abort', onAbort)
+      }
       if (!text.trim()) throw new AiParseError(`empty response (${info})`)
       return text
     },
@@ -126,7 +140,7 @@ export async function runArticleCheck(args: {
       user: buildArticleInput(args.paragraphs),
       toolName: 'report_findings', schema: FINDINGS_SCHEMA, signal,
     }),
-    { timeoutMs: args.timeoutMs ?? 90_000, signal: args.signal },
+    { timeoutMs: args.timeoutMs ?? 100_000, signal: args.signal },
   )
   const raw = parseFindings(out)
   const { valid, dropped } = validateFindings(raw, args.paragraphs)
