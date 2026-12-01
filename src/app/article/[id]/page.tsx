@@ -194,7 +194,7 @@ export default function ArticleReviewPage() {
               {shotFailed && <div role="alert" className="bg-[#FFF4E0] text-[#7A4B00] text-sm px-5 py-3 flex items-center gap-3"><span className="min-w-0">{shotFailed}。テキスト表示に切り替えています（デザインが崩れる場合があります）。</span><button type="button" onClick={() => location.reload()} className="shrink-0 h-8 px-3 rounded-md border border-[#C98A1A] font-bold">再読み込み</button></div>}
               {shotFailed
                 ? <ArticleBody html={data.first.html} marks={marks} regions={regions} selectMode={selectMode} onSelect={onSelect} selectedId={selectedId} flashId={flashId} badges="inline" />
-                : <ScreenshotBody reviewId={id} regions={regions.filter(r => r.region.shot)} selectMode={selectMode} onSelect={onSelect} selectedId={selectedId} flashId={flashId} onError={onShotError} />}
+                : <ScreenshotBody reviewId={id} regions={regions.filter(r => r.region.shot)} texts={comments.filter(c => !c.anchor.region).map(c => ({ id: c.id, number: numbers.get(c.id)!, source: c.source, quote: c.quote }))} selectMode={selectMode} onSelect={onSelect} selectedId={selectedId} flashId={flashId} onError={onShotError} />}
             </div>
           </div>
           {(toast || hint) && (

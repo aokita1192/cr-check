@@ -78,11 +78,11 @@ export default function AiResultDialog({ findings, numberOf, notice, adding, onC
               </div>
               <div className={rejected || done ? 'opacity-60' : ''}>
                 <p className="mt-3 pl-2.5 border-l-[3px] border-[#6F4CFF] text-[13px] text-[#B4B9C4]">「{f.quote}」</p>
+                {f.suggestion && <p className="mt-3 text-[13px] text-[#B4B9C4]">修正案：「{f.suggestion}」</p>}
                 <label htmlFor={`edit-${f.key}`} className="block mt-3 text-xs text-[#B4B9C4]">指摘内容（編集できます）</label>
                 <textarea id={`edit-${f.key}`} rows={2} value={done ? f.editedText : s.text} disabled={done || rejected}
                   onChange={e => setState(x => ({ ...x, [f.key]: { ...s, text: e.target.value } }))}
                   className={`mt-1.5 w-full rounded-lg bg-[#0E0F13] border border-[#2A2E37] px-3 py-2 text-sm leading-relaxed resize-none ${focus}`} />
-                {f.suggestion && <p className="mt-2 text-[13px] text-[#B4B9C4]">修正案：「{f.suggestion}」</p>}
               </div>
             </section>
           )

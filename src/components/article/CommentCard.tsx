@@ -30,9 +30,9 @@ export default function CommentCard({ c, n, selected, located, onSelect, onToggl
         <span className="ml-auto font-mono text-xs text-[#8F95A3]">{mode === 'compare' ? <span className={`px-2.5 py-1 rounded-md text-xs font-bold font-sans ${statusCls}`}>{statusLabel}</span> : fmtDate(c.createdAt)}</span>
       </div>
       <p className={`pl-2.5 border-l-[3px] text-[13px] text-[#B4B9C4] whitespace-pre-line line-clamp-3 ${ai ? 'border-[#6F4CFF]' : 'border-[#FFB020]'}`}>「{c.quote}」</p>
+      {ai && c.suggestion && <p className="text-[13px] text-[#B4B9C4]">修正案：「{c.suggestion}」</p>}
       <p className={`text-sm leading-relaxed whitespace-pre-wrap ${strike ? 'line-through' : ''}`}>{c.text}</p>
       {ai && c.regulationName && <div><span className="h-7 px-3 rounded-full bg-[#2A2E37] text-[#C3B6FF] text-xs inline-flex items-center">{c.regulationName}</span></div>}
-      {ai && c.suggestion && <p className="text-[13px] text-[#B4B9C4]">修正案：「{c.suggestion}」</p>}
       {mode === 'compare' && c.fixReason && (
         <p className={`text-sm inline-flex items-start gap-1.5 ${c.status === 'done' ? 'text-[#5BE3A0]' : 'text-[#FF8A8A]'}`}>
           {c.status === 'done' ? <Check className="w-4 h-4 mt-0.5 shrink-0" aria-hidden /> : <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />}

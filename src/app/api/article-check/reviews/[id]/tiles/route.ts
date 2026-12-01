@@ -31,7 +31,7 @@ export async function GET(req: NextRequest, { params }: Ctx<{ id: string }>) {
       }
     }
     return NextResponse.json({
-      height: meta.height, width: meta.width,
+      height: meta.height, width: meta.width, blocks: meta.blocks ?? [],
       tiles: Array.from({ length: meta.tileCount }, (_, i) => `/api/article-check/reviews/${id}/tiles?tile=${i}`),
     }, { headers: { 'Cache-Control': 'no-store' } })
   } catch (e) { return fail(e) }

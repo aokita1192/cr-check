@@ -5,12 +5,16 @@ import type { Region } from '@/lib/article/types'
 import type { Selection1 } from './ArticleBody'
 
 export type ShotRegion = { id: string; number: number; source: 'human' | 'ai'; region: Region }
-type Meta = { height: number; width: number; tiles: string[] }
+type Meta = { height: number; width: number; tiles: string[]; blocks?: { text: string; x: number; y: number; w: number; h: number }[] }
+/** 文字の指摘（AI）。スクショ上では、引用文を含む文字ブロックを枠にして見せる */
+export type ShotText = { id: string; number: number; source: 'human' | 'ai'; quote: string }
+const norm = (t: string) => t.replace(/\s+/g, '')
 
 /** 記事のスクショ（縦に分割した画像）を並べ、四角形の指摘を重ねて表示する。読み込めないときは onError。 */
 export default function ScreenshotBody(p: {
   reviewId: string
   regions: ShotRegion[]
+  texts?: ShotText[]
   selectMode?: boolean
   onSelect?: (s: Selection1) => void
   selectedId?: string | null
@@ -39,6 +43,13 @@ export default function ScreenshotBody(p: {
 
   if (!meta) return <div className="py-24 text-center text-sm text-[#5B6270]">記事のスクリーンショットを読み込み中...（初回は30秒ほどかかります）</div>
 
+  const found: ShotRegion[] = (p.texts ?? []).flatMap(t => {
+    const q = norm(t.quote.split('\n').find(l => l.trim()) ?? '')
+    if (!q || !meta.blocks) return []
+    const hit = meta.blocks.filter(b => norm(b.text).includes(q)).sort((a, b) => a.w * a.h - b.w * b.h)[0]
+    return hit ? [{ id: t.id, number: t.number, source: t.source, region: { paragraphId: '', x: hit.x / meta.width, w: hit.w / meta.width, dy: hit.y, h: hit.h, shot: true as const } }] : []
+  })
+
   return (
     <div
       ref={ref}
@@ -60,7 +71,7 @@ export default function ScreenshotBody(p: {
         // eslint-disable-next-line @next/next/no-img-element
         <img key={src} src={src} alt={`記事 ${i + 1}`} draggable={false} className="block w-full h-auto" />
       ))}
-      {p.regions.map(r => (
+      {[...p.regions, ...found].map(r => (
         <div key={r.id} data-ignore="1" data-cid={r.id}
           className={`rgn${p.selectedId === r.id ? ' sel' : ''}${p.flashId === r.id ? ' flash' : ''}`}
           style={{ left: `${r.region.x * 100}%`, width: `${r.region.w * 100}%`, top: `${(r.region.dy / meta.height) * 100}%`, height: `${(r.region.h / meta.height) * 100}%` }}>

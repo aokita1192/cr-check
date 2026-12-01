@@ -6,7 +6,8 @@ import { getR2Object, putR2Object } from '@/lib/s3'
  * 1枚撮りは撮影サービス側の描画上限(約16000px)で末尾が欠けるため、縦に分割して撮影し、
  * プロジェクト作成時のスナップショットとして R2 に保存する（コメントの相対座標を固定するため）。
  */
-export type ArticleMeta = { height: number; width: number; tileCount: number; capturedAt: string }
+export type TextBlock = { text: string; x: number; y: number; w: number; h: number }
+export type ArticleMeta = { height: number; width: number; tileCount: number; capturedAt: string; /** 文字ブロックの位置（撮影幅・スクショ上端基準のピクセル）。古い撮影には無い */ blocks?: TextBlock[] }
 
 const metaKey = (projectId: string) => `articles/${projectId}/meta.json`
 export const tileKey = (projectId: string, i: number) => `articles/${projectId}/tile${i}.png`
@@ -20,13 +21,15 @@ export async function getArticleTile(projectId: string, i: number): Promise<Buff
   return getR2Object(tileKey(projectId, i))
 }
 
-async function callWorker(url: string): Promise<{ height: number; width: number; tiles: string[] }> {
+async function callWorker(url: string): Promise<{ height: number; width: number; tiles: string[]; blocks?: TextBlock[] }> {
   const key = process.env.SCREENSHOT_WORKER_KEY
   if (!key) throw new Error('screenshot worker not configured')
   // 同一アカウントの workers.dev への fetch は 1042 で拒否されるため、サービスバインディングを優先する
   let binding: { fetch: typeof fetch } | undefined
   try { binding = (getCloudflareContext().env as { SCREENSHOT_WORKER?: { fetch: typeof fetch } }).SCREENSHOT_WORKER } catch {}
-  const base = process.env.SCREENSHOT_WORKER_URL
+  // https:// の付け忘れや末尾スラッシュがあっても動くように正規化する
+  const rawBase = process.env.SCREENSHOT_WORKER_URL?.trim()
+  const base = rawBase ? (/^https?:\/\//.test(rawBase) ? rawBase : `https://${rawBase}`).replace(/\/+$/, '') : undefined
   if (!binding && !base) throw new Error('screenshot worker not configured')
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 55000)
@@ -52,7 +55,7 @@ export async function captureArticle(projectId: string, url: string): Promise<Ar
 
   const data = await callWorker(url)
   await Promise.all(data.tiles.map((b64, i) => putR2Object(tileKey(projectId, i), Buffer.from(b64, 'base64'), 'image/png')))
-  const meta: ArticleMeta = { height: data.height, width: data.width, tileCount: data.tiles.length, capturedAt: new Date().toISOString() }
+  const meta: ArticleMeta = { height: data.height, width: data.width, tileCount: data.tiles.length, capturedAt: new Date().toISOString(), blocks: data.blocks }
   // meta は最後に書く（meta がある = 全タイル保存済み）
   await putR2Object(metaKey(projectId), JSON.stringify(meta), 'application/json')
   return meta
