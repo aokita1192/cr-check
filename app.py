@@ -133,7 +133,9 @@ button[kind="tertiary"] { color: #B42318 !important; }
 .st-key-ok_list [data-testid="stHorizontalBlock"] { gap: .5rem; align-items: center; }
 .st-key-ok_list [data-testid="stVerticalBlock"] { gap: .2rem; }
 .st-key-ok_list hr { margin: .2rem 0 !important; }
-.st-key-ok_list [data-testid="stMarkdownContainer"] p { margin-bottom: 0; }
+.st-key-ok_list [data-testid="stMarkdownContainer"] p { margin-bottom: 0; line-height: 1.7 !important; }
+.st-key-ok_list [data-testid="stHorizontalBlock"] { min-height: 2.2rem !important; height: auto !important; overflow: visible !important; }
+.st-key-ok_list [data-testid="stColumn"], .st-key-ok_list [data-testid="stMarkdownContainer"] { height: auto !important; min-height: 1.6rem; overflow: visible !important; }
 .st-key-rows_pane_hidden, .st-key-paste_pane_hidden { display:none !important; }
 /* 下部固定の操作バー */
 .st-key-action_bar, .st-key-input_bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 99; background: #fff;
@@ -148,6 +150,7 @@ body:has([data-testid="stSidebar"][aria-expanded="true"]) .st-key-input_bar { le
     overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.06); background: white;
 }
 
+[data-testid="stCodeBlock"] [data-testid="stElementToolbar"] { opacity: 1 !important; visibility: visible !important; }
 [data-testid="stProgressBar"] > div > div { background: linear-gradient(90deg, #3B82F6, #60A5FA) !important; border-radius: 4px; }
 [data-testid="stProgressBar"] > div { background-color: #E2E8F0 !important; border-radius: 4px; }
 
@@ -239,7 +242,7 @@ SERVICES: dict[str, dict] = {
 MANUAL_PDF_URL = "https://drive.google.com/file/d/1R9mIsqn_sYPr04PDKJLqt_YesXzd8NVx/view?usp=drive_link"
 ADMIN_EMAIL = "aokita@mota.inc"
 MODEL_NAME = "claude-sonnet-5"
-PROMPT_VERSION = "v6"  # 上げると全ユーザーのセッションキャッシュをリセット
+PROMPT_VERSION = "v7"  # 上げると全ユーザーのセッションキャッシュをリセット
 USD_JPY = 150
 APP_VERSION = "v2.0"  # increment when logging schema changes
 
@@ -381,8 +384,8 @@ _OUTPUT_SECTION = """\
 指摘がある場合：下記の形式で、台本に登場する順に1行ずつ並べます。
 
 形式1（レギュレーション違反・誤字脱字の指摘）
-「（審査対象のセリフから一字一句引用） → 案1：（代替案1）案2：（代替案2）（理由を30文字以内で）【参照：（根拠にした審査基準の項目名）】」
-・「案1：」「案2：」の見出しは必ず付けます。代替案の中に「または」を使っても構いません。
+「（審査対象のセリフから一字一句引用） → （代替案を1つだけ）（理由を30文字以内で）【参照：（根拠にした審査基準の項目名）】」
+・代替案は必ず1つだけ書きます。「案1：」などの見出しや「または」での併記はしません。
 ・理由は全角の丸括弧（　）で囲みます。
 ・【参照：…】は、根拠にした審査基準の項目名を審査基準の表記のまま書きます。誤字脱字の指摘など、該当する項目がない場合は【参照：…】ごと省略します。
 
@@ -401,12 +404,12 @@ _OUTPUT_SECTION = """\
 </出力仕様>
 
 <出力例1：レギュレーション違反の指摘がある場合>
-「一番安く引越しできる方法を紹介します → 案1：比較した中で1番安い見積もりがわかる方法を紹介します案2：お得に引越しする見積もりの方法を紹介します（比較範囲を限定しない最上級表現）【参照：最上級表現の根拠明記】」
-「電話ラッシュなし → 案1：数十社からの電話ラッシュなし案2：電話ラッシュなし※厳選3社からお電話またはメールはあります。（電話がない旨を限定なく表現している）」
+「一番安く引越しできる方法を紹介します → 比較した中で1番安い概算見積もりがわかる方法を紹介します（比較範囲を限定しない最上級表現）【参照：最上級表現の根拠明記】」
+「電話ラッシュなし → 数十社からの電話ラッシュなし※厳選3社からお電話またはメールはあります。（電話がない旨を限定なく表現している）」
 </出力例1>
 
 <出力例2：誤字脱字の指摘>
-「はれし → 案1：ハレシー案2：HALESEE（誤字・脱字）」
+「はれし → HALESEE（誤字・脱字）」
 </出力例2>
 
 <出力例3：指摘がない場合>
@@ -1294,9 +1297,9 @@ def render_script_results(selected_service: str, user_email: str) -> None:
                         link = f"<a href='{_esc_attr(reg)}' target='_blank' style='text-decoration:none;'>{ref} ↗</a>" if reg else ref
                         st.markdown(f"<div style='display:inline-block;margin:.3rem 0 .6rem;padding:2px 12px;border-radius:8px;background:#EFEBFF;color:#4A31C7;font-size:13px;'>{link}</div>",
                                     unsafe_allow_html=True)
-                    for si, sg in enumerate(f.suggestions):
-                        st.markdown(f"<div style='font-size:13px;font-weight:700;color:#626B7F;'>修正案{si + 1}</div>", unsafe_allow_html=True)
-                        st.code(sg, language=None)
+                    if f.suggestions:
+                        st.markdown("<div style='font-size:13px;font-weight:700;color:#626B7F;'>修正案</div>", unsafe_allow_html=True)
+                        st.code(f"{f.quote} → {f.suggestions[0]}" if f.quote else f.suggestions[0], language=None)
                 if notes[no - 1]:
                     st.caption(f"注釈：{notes[no - 1]}")
                 if arecs_all[no - 1]:
@@ -1364,37 +1367,6 @@ def render_script_results(selected_service: str, user_email: str) -> None:
                             st.markdown("<span style='color:#B42318;font-size:13px;'>内容を入力してください</span>", unsafe_allow_html=True)
                 st.divider()
 
-    # ── コピー・CSV ──
-    lines, csv_rows = [], []
-    status_label = {rp.OK: "問題なし", rp.NG: "要修正", rp.CONFIRM: "要確認", rp.ERROR: "エラー"}
-    for no in range(1, total + 1):
-        status, findings = parsed[no - 1]
-        s_item = fb.get(no, {})
-        if status in (rp.NG, rp.CONFIRM):
-            for f in findings:
-                if f.kind == "fix":
-                    lines.append(f"No.{no} {f.quote} → " + " ／ ".join(f.suggestions) + (f"（{f.reason}）" if f.reason else ""))
-                else:
-                    lines.append(f"No.{no} {f.raw}")
-        if s_item.get("v") == "disagree":
-            judge = ("見逃しとして報告" if status == rp.OK else "同意しない：" + fbl.REASON_LABEL.get(s_item.get("reason", ""), ""))
-        elif s_item.get("v") == "agree":
-            judge = "同意"
-        else:
-            judge = ""
-        memo = (s_item.get("memo") or "").strip() if s_item.get("v") == "disagree" else ""
-        base = {"No.": no, "セリフ": serifs[no - 1], "注釈": notes[no - 1], "AI判定": status_label[status]}
-        # 指摘ごとに1行（複数の指摘・要確認を取りこぼさない）。担当者の判断は先頭行だけに入れる。
-        rows_for_item = findings if findings else [None]
-        for fi, f in enumerate(rows_for_item):
-            sugg = f.suggestions if f else []
-            csv_rows.append({
-                **base,
-                "違反箇所": (f.quote or "") if f else "", "理由": f.reason if f else "", "参照": f.reference if f else "",
-                "修正案1": sugg[0] if len(sugg) > 0 else "", "修正案2": sugg[1] if len(sugg) > 1 else "",
-                "AIの出力（解析不可の場合）": f.raw if f and f.kind == "raw" else "",
-                "担当者の判断": judge if fi == 0 else "", "担当者メモ": memo if fi == 0 else "",
-            })
     # ── 保存の状態 ──
     can_save = FEEDBACK_ENABLED and is_dirty
     confirm_key = "fb_confirm_" + run_id
@@ -1418,20 +1390,15 @@ def render_script_results(selected_service: str, user_email: str) -> None:
     # ── 画面下部に固定する操作バー ──
     st.markdown("<div style='height:5rem;'></div>", unsafe_allow_html=True)
     with st.container(key="action_bar"):
-        c_msg, c_back, c_again, c_copy, c_csv, c_save = st.columns([4, 1.3, 1.5, 1.4, 1.6, 1.8], vertical_alignment="center")
+        c_msg, c_back, c_again, c_del, c_save = st.columns([4, 1.3, 1.5, 2, 1.8], vertical_alignment="center")
         c_msg.markdown(f"<span class='ab-msg {tone}'>{msg}</span>", unsafe_allow_html=True)
         c_back.markdown("<a class='ab-link' href='#top-anchor' target='_self'>↑ 入力に戻る</a>", unsafe_allow_html=True)
         if c_again.button("もう一度チェック", key="btn_again_" + run_id, use_container_width=True):
             st.session_state["rerun_check"] = True
             st.rerun()
-        with c_copy.popover("コピー", use_container_width=True):
-            st.code("\n".join(lines) if lines else "指摘はありません。", language=None)
-        # 誤クリックでダウンロードしないよう、確認を挟む
-        with c_csv.popover("CSV", use_container_width=True):
-            st.markdown("**CSVをダウンロードしますか？**")
-            st.download_button("ダウンロードする", pd.DataFrame(csv_rows).to_csv(index=False).encode("utf-8-sig"),
-                               file_name=f"script_check_{datetime.utcnow():%Y%m%d_%H%M}.csv", mime="text/csv",
-                               type="primary", use_container_width=True, key="csv_dl_" + run_id)
+        if c_del.button("🗑 入力した台本を削除", key="btn_del_result_" + run_id, use_container_width=True):
+            st.session_state["clear_script_input"] = True
+            st.rerun()
         if FEEDBACK_ENABLED:
             if c_save.button("保存済み" if is_saved else "フィードバックを保存", type="primary", disabled=not can_save,
                              key="fb_open_" + run_id, use_container_width=True):
@@ -1822,6 +1789,13 @@ with tab_main:
         s_link.markdown(f'<a href="{reg_url}" target="_blank" class="reg-link">レギュレーションを確認 ↗</a>',
                         unsafe_allow_html=True)
 
+    # 結果画面の「入力した台本を削除」：入力と結果をまとめて消す
+    if st.session_state.pop("clear_script_input", False):
+        st.session_state[f"editor_base_df_{selected_service}"] = pd.DataFrame({"セリフ": [""] * 10, "注釈": [""] * 10})
+        st.session_state[f"editor_prev_df_{selected_service}"] = None
+        st.session_state[f"editor_key_idx_{selected_service}"] = st.session_state.get(f"editor_key_idx_{selected_service}", 0) + 1
+        st.session_state.pop("audit_results", None)
+
     has_results = ("audit_results" in st.session_state
                    and st.session_state.audit_results.get("service") == selected_service)
     if not has_results:
@@ -1943,14 +1917,41 @@ with tab_main:
     n_lines = int(_filled.sum())
     n_notes = int((edited_df["注釈"].notna() & edited_df["注釈"].astype(str).str.strip().ne("")).sum())
 
+    # ── 編集履歴（Cmd+Z / 「編集を戻す」用）。表エディタは確定後の編集を戻せないため自前で持つ ──
+    _hist_key = f"edit_hist_{selected_service}"
+    _hist = st.session_state.setdefault(_hist_key, [])
+    _cur = edited_df[["セリフ", "注釈"]].fillna("").astype(str).reset_index(drop=True)
+    if not _hist or not _hist[-1].equals(_cur):
+        _hist.append(_cur)
+        del _hist[:-50]
+
+    def _undo_edit() -> None:
+        h = st.session_state.get(_hist_key, [])
+        if len(h) >= 2:
+            h.pop()
+            st.session_state[_base_key] = h[-1].copy()
+            st.session_state[_key_idx] += 1
+
     # ── 画面下部に固定する入力バー（結果表示中は結果側の操作バーを使う） ──
     run_button = bool(st.session_state.pop("rerun_check", False))
     if not has_results:
         st.markdown("<div style='height:5rem;'></div>", unsafe_allow_html=True)
         with st.container(key="input_bar"):
-            _i1, _i2, _i3 = st.columns([3, 2.2, 3], vertical_alignment="center")
+            _i1, _iu, _i2, _i3 = st.columns([2.4, 1.6, 2.2, 3], vertical_alignment="center")
             _i1.markdown(f"<span class='ab-msg'>セリフ <b>{n_lines}件</b> ・ 注釈 <b>{n_notes}件</b></span>", unsafe_allow_html=True)
-            if _i2.button("🗑 セリフをすべて削除", key="btn_reset_all", type="tertiary", use_container_width=True):
+            _iu.button("↩ 編集を戻す", key="btn_undo_edit", type="tertiary", use_container_width=True,
+                       on_click=_undo_edit, disabled=len(_hist) < 2)
+            # Cmd/Ctrl+Z で「編集を戻す」を押す（セルの文字入力中はブラウザ標準の取り消しを優先）
+            components.html("""<script>
+            (function(){var w=window.parent,d=w.document;if(w.__undoBound)return;w.__undoBound=true;
+            d.addEventListener('keydown',function(e){
+              if(!((e.metaKey||e.ctrlKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'))return;
+              var a=d.activeElement;if(a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT'))return;
+              var b=Array.prototype.find.call(d.querySelectorAll('button'),function(x){return x.innerText.indexOf('編集を戻す')>=0;});
+              if(b&&!b.disabled){e.preventDefault();b.click();}
+            });})();
+            </script>""", height=0)
+            if _i2.button("🗑 入力した台本を削除", key="btn_reset_all", type="tertiary", use_container_width=True):
                 st.session_state[_base_key] = pd.DataFrame({"セリフ": [""] * 10, "注釈": [""] * 10})
                 st.session_state[_prev_key] = None
                 st.session_state[_key_idx] += 1
