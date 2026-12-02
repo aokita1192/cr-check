@@ -44,3 +44,8 @@ next-env.d.ts
 # cloudflare / opennext build output
 .open-next
 .wrangler
+
+# Streamlit（台本チェック）
+.streamlit/secrets.toml
+__pycache__/
+.venv/
