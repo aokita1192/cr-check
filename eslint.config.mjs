@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // 別プロジェクト（Cloudflare Worker）。Next.js のビルド・lint 対象から外す
+    "screenshot-worker/**",
   ]),
 ]);
 
