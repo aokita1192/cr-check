@@ -4,21 +4,57 @@ interface Env { BROWSER: Fetcher; API_KEY: string }
 
 const TILE = 6000
 const WIDTH = 1280
+// 応答サイズ・メモリ対策: 撮影する高さの上限（超えた分は切り捨て、truncated: true を返す）
+const MAX_HEIGHT = 36000
+
+// 定数時間比較（SHA-256 で長さを揃えてから比較）
+async function safeEqual(a: string, b: string): Promise<boolean> {
+  const enc = new TextEncoder()
+  const [ha, hb] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(a)),
+    crypto.subtle.digest('SHA-256', enc.encode(b)),
+  ])
+  return (crypto.subtle as unknown as { timingSafeEqual(a: ArrayBuffer, b: ArrayBuffer): boolean }).timingSafeEqual(ha, hb)
+}
+
+// 内部ネットワーク向け（SSRF）を弾く。http(s) のみ許可し、ローカル/プライベート/メタデータ宛は拒否
+function isBlockedUrl(raw: string): boolean {
+  let u: URL
+  try { u = new URL(raw) } catch { return true }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return true
+  const host = u.hostname.toLowerCase().replace(/\.$/, '')
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) return true
+  if (host.includes(':') || host.startsWith('[')) return true // IPv6 リテラルは全て拒否
+  if (/^\d+$/.test(host) || /^0x[0-9a-f]+$/i.test(host)) return true // 整数/16進表記のIP
+  const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])]
+    if (a === 0 || a === 10 || a === 127 || a >= 224) return true
+    if (a === 169 && b === 254) return true
+    if (a === 172 && b >= 16 && b <= 31) return true
+    if (a === 192 && b === 168) return true
+    if (a === 100 && b >= 64 && b <= 127) return true
+  }
+  return false
+}
 
 // GET /?url=<記事URL> → { height, width, tiles: [base64 png, ...] }
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     // 公開URLなので、共有シークレットのない呼び出しは拒否（無料枠の浪費・任意URL撮影の防止）
-    if (!env.API_KEY || request.headers.get('x-api-key') !== env.API_KEY) return Response.json({ error: 'unauthorized' }, { status: 401 })
+    if (!env.API_KEY || !(await safeEqual(request.headers.get('x-api-key') ?? '', env.API_KEY))) return Response.json({ error: 'unauthorized' }, { status: 401 })
 
     const target = new URL(request.url).searchParams.get('url')
     if (!target || !/^https?:\/\//.test(target)) return Response.json({ error: 'url required' }, { status: 400 })
+    if (isBlockedUrl(target)) return Response.json({ error: 'url not allowed' }, { status: 400 })
 
     const t0 = Date.now()
     let browser: Awaited<ReturnType<typeof launch>> | undefined
     try {
       browser = await launch(env.BROWSER)
       const page = await browser.newPage({ viewport: { width: WIDTH, height: 800 } })
+      // リダイレクト先やサブリソースも内部アドレスなら中断
+      await page.route('**/*', (route) => (isBlockedUrl(route.request().url()) ? route.abort() : route.continue()))
       await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 30000 })
       await page.waitForTimeout(1000)
 
@@ -32,6 +68,8 @@ export default {
       await page.evaluate(() => window.scrollTo(0, 0))
       await page.waitForTimeout(400)
       h = await page.evaluate(() => document.documentElement.scrollHeight)
+      const truncated = h > MAX_HEIGHT
+      if (truncated) h = MAX_HEIGHT
 
       // 文字ブロック（葉のブロック）の位置。AI指摘の引用文をスクショ上で探すために使う
       const blocks = await page.evaluate(() => {
@@ -55,9 +93,10 @@ export default {
         const buf = await page.screenshot({ fullPage: true, clip: { x: 0, y, width: WIDTH, height: Math.min(TILE, h - y) } })
         tiles.push(buf.toString('base64'))
       }
-      return Response.json({ height: h, width: WIDTH, tileHeight: TILE, tiles, blocks, ms: Date.now() - t0 })
+      return Response.json({ height: h, width: WIDTH, tileHeight: TILE, tiles, blocks, truncated, ms: Date.now() - t0 })
     } catch (e) {
-      return Response.json({ error: String(e), stack: (e as Error)?.stack?.split('\n').slice(0, 4) }, { status: 502 })
+      console.error('screenshot failed', target, e) // 詳細はログのみ。応答には出さない
+      return Response.json({ error: 'screenshot failed' }, { status: 502 })
     } finally {
       await browser?.close().catch(() => {})
     }
