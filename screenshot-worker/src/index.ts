@@ -5,7 +5,8 @@ interface Env { BROWSER: Fetcher; API_KEY: string }
 const TILE = 6000
 const WIDTH = 1280
 // 応答サイズ・メモリ対策: 撮影する高さの上限（超えた分は切り捨て、truncated: true を返す）
-const MAX_HEIGHT = 36000
+// スクロールで遅延読み込みを発火させる上限（60000px）と揃える。それ以降は読み込まれていないため撮っても意味がない
+const MAX_HEIGHT = 60000
 
 // 定数時間比較（SHA-256 で長さを揃えてから比較）
 async function safeEqual(a: string, b: string): Promise<boolean> {
