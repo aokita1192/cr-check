@@ -1,0 +1,1 @@
+{"name":"screenshot-worker","private":true,"type":"module","scripts":{"dev":"wrangler dev --remote","deploy":"wrangler deploy"},"dependencies":{"@cloudflare/playwright":"^1.4.0","wrangler":"^4.168.0"}}
