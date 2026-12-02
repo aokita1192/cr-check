@@ -157,34 +157,7 @@ body:has([data-testid="stSidebar"][aria-expanded="true"]) .st-key-input_bar { le
 hr { border-color: #E2E8F0 !important; margin: 1.25rem 0 !important; }
 [data-testid="stAlert"] { border-radius: 10px !important; }
 
-.kpi-row { display: flex; gap: 1rem; margin: 1rem 0 1.5rem; flex-wrap: wrap; }
-.kpi-card { flex: 1; min-width: 140px; background: white; border-radius: 12px; padding: 1.1rem 1.4rem; box-shadow: 0 1px 3px rgba(0,0,0,0.07); border-top: 3px solid; }
-.kpi-card.total  { border-top-color: #3B82F6; }
-.kpi-card.ok     { border-top-color: #22C55E; }
-.kpi-card.ng     { border-top-color: #F59E0B; }
-.kpi-card.purple { border-top-color: #8B5CF6; }
-.kpi-label { font-size: 0.7rem; font-weight: 600; color: #94A3B8; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.3rem; }
-.kpi-value { font-size: 2rem; font-weight: 700; color: #0F172A; line-height: 1; }
-.kpi-sub   { font-size: 0.78rem; color: #94A3B8; margin-top: 0.2rem; }
-
-.result-table { width: 100%; border-collapse: collapse; font-size: 13.5px; background: white; border-radius: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.07); margin-top: 8px; }
-.result-table th { background-color: #F8FAFC; padding: 11px 14px; border-bottom: 2px solid #E2E8F0; text-align: left; font-weight: 600; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: #64748B; }
-.result-table tr { border-bottom: 1px solid #F1F5F9; transition: background 0.1s; }
-.result-table tr:last-child { border-bottom: none; }
-.result-table tr:hover { background-color: #FAFBFF; }
-.result-table .cell { padding: 12px 14px; vertical-align: top; white-space: pre-wrap; word-break: break-word; line-height: 1.65; color: #374151; }
-.cell-status { width: 6%; text-align: center; }
-.cell-serif  { width: 24%; }
-.cell-note   { width: 10%; color: #6B7280; font-size: 0.85em; }
-.cell-result { width: 60%; }
-.badge { display: inline-block; padding: 0.25em 0.65em; border-radius: 999px; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap; }
-.badge-ok { background: #DCFCE7; color: #15803D; }
-.badge-ng { background: #FEF3C7; color: #B45309; }
-
 .login-card { background: white; border-radius: 20px; padding: 3rem 2.5rem; text-align: center; box-shadow: 0 8px 40px rgba(0,0,0,0.10); }
-.login-logo { font-size: 3.5rem; margin-bottom: 0.75rem; }
-.login-title { color: #0F172A !important; font-size: 1.5rem !important; font-weight: 700 !important; margin: 0 0 0.5rem !important; }
-.login-sub { color: #64748B; font-size: 0.875rem; margin: 0 0 1.5rem; }
 
 [data-testid="stTextInput"] > div > div {
     border: 2px solid #CBD5E1 !important;
@@ -199,26 +172,17 @@ hr { border-color: #E2E8F0 !important; margin: 1.25rem 0 !important; }
     font-size: 0.95rem !important;
     color: #0F172A !important;
 }
-.login-input-label { font-size: 0.82rem; font-weight: 600; color: #374151; text-align: left; margin-bottom: 0.25rem; margin-top: 0.5rem; }
 .sidebar-link { display: block; color: #93C5FD !important; font-size: 0.82rem; text-decoration: none; padding: 0.4rem 0; }
 .sidebar-link:hover { color: #BFDBFE !important; text-decoration: underline; }
 
 .user-badge { background: #0F172A; border-radius: 10px; padding: 0.75rem 1rem; margin-bottom: 0.5rem; }
 .user-badge-label { font-size: 0.68rem; color: #475569; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
 .user-badge-email { font-size: 0.82rem; color: #CBD5E1; font-weight: 500; word-break: break-all; margin-top: 0.2rem; }
-.feedback-badge { display: inline-block; background: #EFF6FF; color: #2563EB; font-size: 0.72rem; font-weight: 600; padding: 0.2em 0.6em; border-radius: 999px; margin-left: 0.5rem; vertical-align: middle; }
 .admin-badge { display: inline-block; background: #FEF3C7; color: #B45309; font-size: 0.72rem; font-weight: 600; padding: 0.2em 0.6em; border-radius: 999px; margin-left: 0.5rem; vertical-align: middle; }
 
 .section-label { font-size: 0.72rem; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.4rem; }
 .section-auto-badge { display: inline-block; background: #F0FDF4; color: #15803D; font-size: 0.65rem; font-weight: 600; padding: 0.1em 0.5em; border-radius: 999px; margin-left: 0.4rem; vertical-align: middle; }
 
-.copy-btn { background: none; border: 1px solid #E2E8F0; border-radius: 4px; padding: 0.12em 0.55em; cursor: pointer; font-size: 0.72rem; color: #94A3B8; float: right; margin-left: 0.5rem; line-height: 1.5; transition: all 0.15s; white-space: nowrap; }
-.copy-btn:hover { background: #EFF6FF; color: #3B82F6; border-color: #93C5FD; }
-.ag-cell { white-space: pre-wrap !important; word-break: break-word !important; line-height: 1.6 !important; overflow: visible !important; }
-.ag-cell-value { white-space: pre-wrap !important; word-break: break-word !important; overflow: visible !important; }
-.ag-row { min-height: 80px !important; overflow: visible !important; }
-.ag-center-cols-container .ag-row { height: auto !important; }
-.ag-cell-wrapper { height: auto !important; align-items: flex-start !important; padding-top: 8px; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -1278,7 +1242,7 @@ def render_script_results(selected_service: str, user_email: str) -> None:
                 unsafe_allow_html=True)
             col_main, col_fb = st.columns([2, 1])
             with col_main:
-                for fi, f in enumerate(findings):
+                for f in findings:
                     if f.kind == "raw":
                         st.markdown("<div style='font-size:13px;font-weight:700;color:#626B7F;'>AIの出力（形式を解析できませんでした）</div>", unsafe_allow_html=True)
                         st.code(f.raw, language=None)
@@ -1640,7 +1604,7 @@ def show_prompt_tab(is_admin: bool) -> None:
         is_editing_this = (editing_section == sk)
 
         # セクションヘッダー
-        col_label, col_btns = st.columns([3, 2])
+        col_label, _ = st.columns([3, 2])
         with col_label:
             auto_badge = '<span class="section-auto-badge">自動取得</span>' if is_sheets_section else ""
             st.markdown(

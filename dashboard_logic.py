@@ -13,8 +13,6 @@ from datetime import date, timedelta
 
 import pandas as pd
 
-TOKEN_COLS = ["input_tokens", "cache_write_5m", "cache_write_1h", "cache_read_tokens", "output_tokens"]
-
 
 def normalize_service(name: object) -> str:
     """先頭の絵文字・空白を除去（例: '🚗 車買取（記事）' → '車買取（記事）'）。"""

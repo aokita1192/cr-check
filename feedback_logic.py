@@ -17,7 +17,6 @@ REASONS: list[tuple[str, str]] = [
     ("fix", "修正案が適切でない"),
     ("other", "その他"),
 ]
-REASON_LABEL = dict(REASONS)
 
 FEEDBACK_HEADERS = ["timestamp", "user_email", "service", "serif", "chusyaku", "ai_result", "feedback",
                     "run_id", "item_no", "verdict", "reason_code", "memo"]
