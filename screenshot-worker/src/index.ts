@@ -89,9 +89,24 @@ export default {
         return out
       })
 
+      // fullPage + clip は Chromium の描画上限(約16384px)を超えた位置が空白になるため、
+      // ビューポートをスクロールしながら撮る。固定/スティッキー要素は全タイルに写り込むので非表示にする
+      await page.addStyleTag({ content: '*{scroll-behavior:auto !important}' })
+      await page.evaluate(() => {
+        for (const el of Array.from(document.querySelectorAll('*'))) {
+          const pos = getComputedStyle(el).position
+          if (pos === 'fixed' || pos === 'sticky') (el as HTMLElement).style.setProperty('display', 'none', 'important')
+        }
+      })
+      await page.setViewportSize({ width: WIDTH, height: TILE })
+      await page.waitForTimeout(300)
       const tiles: string[] = []
       for (let y = 0; y < h; y += TILE) {
-        const buf = await page.screenshot({ fullPage: true, clip: { x: 0, y, width: WIDTH, height: Math.min(TILE, h - y) } })
+        const th = Math.min(TILE, h - y)
+        await page.evaluate((v) => window.scrollTo(0, v), y)
+        await page.waitForTimeout(300)
+        const sy = await page.evaluate(() => Math.round(window.scrollY))
+        const buf = await page.screenshot({ clip: { x: 0, y: y - sy, width: WIDTH, height: th } })
         tiles.push(buf.toString('base64'))
       }
       return Response.json({ height: h, width: WIDTH, tileHeight: TILE, tiles, blocks, truncated, ms: Date.now() - t0 })
