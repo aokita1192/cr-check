@@ -5,8 +5,9 @@ interface Env { BROWSER: Fetcher; API_KEY: string }
 const TILE = 6000
 const WIDTH = 1280
 // 応答サイズ・メモリ対策: 撮影する高さの上限（超えた分は切り捨て、truncated: true を返す）
-// スクロールで遅延読み込みを発火させる上限（60000px）と揃える。それ以降は読み込まれていないため撮っても意味がない
-const MAX_HEIGHT = 60000
+// スクロールで遅延読み込みを発火させる上限と揃える。それ以降は読み込まれていないため撮っても意味がない
+// 長い記事（約77000px）も収まるよう 120000px（タイル最大20枚）
+const MAX_HEIGHT = 120000
 
 // 定数時間比較（SHA-256 で長さを揃えてから比較）
 async function safeEqual(a: string, b: string): Promise<boolean> {
@@ -61,7 +62,7 @@ export default {
 
       // 遅延読み込みを発火させるため、下までスクロール
       let h = await page.evaluate(() => document.documentElement.scrollHeight)
-      for (let y = 0; y < h && y < 60000; y += 800) {
+      for (let y = 0; y < h && y < MAX_HEIGHT; y += 800) {
         await page.evaluate((v) => window.scrollTo(0, v), y)
         await page.waitForTimeout(100)
         h = await page.evaluate(() => document.documentElement.scrollHeight)
