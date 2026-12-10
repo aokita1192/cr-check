@@ -33,36 +33,20 @@ export async function GET(request: NextRequest) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
-  const safeLog = logs ?? []
-  const byUser: Record<string, { count: number; cost: number; lastAt: string }> = {}
-  const byAction: Record<string, { count: number; cost: number }> = {}
-  const byDay: Record<string, { count: number; cost: number }> = {}
-  let totalCost = 0
-
-  for (const log of safeLog) {
-    const cost = Number(log.cost_usd ?? 0)
-    totalCost += cost
-
-    if (!byUser[log.user_email]) byUser[log.user_email] = { count: 0, cost: 0, lastAt: log.created_at }
-    byUser[log.user_email].count++
-    byUser[log.user_email].cost += cost
-    if (log.created_at > byUser[log.user_email].lastAt) byUser[log.user_email].lastAt = log.created_at
-
-    if (!byAction[log.action]) byAction[log.action] = { count: 0, cost: 0 }
-    byAction[log.action].count++
-    byAction[log.action].cost += cost
-
-    const day = log.created_at.slice(0, 10)
-    if (!byDay[day]) byDay[day] = { count: 0, cost: 0 }
-    byDay[day].count++
-    byDay[day].cost += cost
-  }
-
-  return NextResponse.json({
-    total: { count: safeLog.length, cost: totalCost },
-    byUser: Object.entries(byUser).map(([email, v]) => ({ email, ...v })).sort((a, b) => b.count - a.count),
-    byAction: Object.entries(byAction).map(([action, v]) => ({ action, ...v })).sort((a, b) => b.count - a.count),
-    byDay: Object.entries(byDay).map(([day, v]) => ({ day, ...v })).sort((a, b) => a.day.localeCompare(b.day)),
-    recent: safeLog.slice(0, 100),
+  // 集計・期間絞り込みはクライアント側で行う（UTC基準）
+  const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : 0)
+  const logs2 = (logs ?? []).map(l => {
+    const m = (l.metadata ?? {}) as Record<string, unknown>
+    return {
+      id: l.id as string,
+      user_email: (l.user_email ?? '') as string,
+      action: l.action as string,
+      cost_usd: Number(l.cost_usd ?? 0),
+      created_at: l.created_at as string,
+      input_tokens: num(m.input_tokens),
+      output_tokens: num(m.output_tokens),
+    }
   })
+
+  return NextResponse.json({ logs: logs2 })
 }
