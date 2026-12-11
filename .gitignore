@@ -49,3 +49,6 @@ next-env.d.ts
 .streamlit/secrets.toml
 __pycache__/
 .venv/
+
+# ビルド用の公開値のみ、コミットする
+!.env.production
