@@ -9,6 +9,9 @@ import { getR2Object, putR2Object } from '@/lib/s3'
 export type TextBlock = { text: string; x: number; y: number; w: number; h: number }
 export type ArticleMeta = { height: number; width: number; tileCount: number; capturedAt: string; /** 文字ブロックの位置（撮影幅・スクショ上端基準のピクセル）。古い撮影には無い */ blocks?: TextBlock[] }
 
+/** 1回のワーカー呼び出しで撮るタイル枚数（6000px × 8 = 48000px） */
+const CHUNK_TILES = 8
+
 const metaKey = (projectId: string) => `articles/${projectId}/meta.json`
 export const tileKey = (projectId: string, i: number) => `articles/${projectId}/tile${i}.png`
 
@@ -31,7 +34,10 @@ export function articleTileUrl(projectId: string, i: number, meta: ArticleMeta, 
   return `${base}/${tileKey(projectId, i)}?v=${encodeURIComponent(meta.capturedAt)}`
 }
 
-async function callWorker(url: string): Promise<{ height: number; width: number; tiles: string[]; blocks?: TextBlock[] }> {
+type WorkerResult = { height: number; width: number; tiles: string[]; blocks?: TextBlock[]; totalTiles?: number }
+
+/** from/count/height を渡すと、そのタイル範囲だけを撮影する（長い記事を分割して撮るため）。 */
+async function callWorker(url: string, range?: { from: number; count: number; height: number }): Promise<WorkerResult> {
   const key = process.env.SCREENSHOT_WORKER_KEY
   if (!key) throw new Error('screenshot worker not configured')
   // 同一アカウントの workers.dev への fetch は 1042 で拒否されるため、サービスバインディングを優先する
@@ -44,7 +50,8 @@ async function callWorker(url: string): Promise<{ height: number; width: number;
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 55000)
   try {
-    const target = `${binding ? 'https://screenshot-worker' : base}/?url=${encodeURIComponent(url)}`
+    const rangeQuery = range ? `&from=${range.from}&count=${range.count}&h=${range.height}` : ''
+    const target = `${binding ? 'https://screenshot-worker' : base}/?url=${encodeURIComponent(url)}${rangeQuery}`
     const res = await (binding ? binding.fetch.bind(binding) : fetch)(target, {
       headers: { 'x-api-key': key },
       signal: controller.signal,
@@ -63,9 +70,18 @@ export async function captureArticle(projectId: string, url: string): Promise<Ar
   const existing = await getArticleMeta(projectId)
   if (existing) return existing
 
-  const data = await callWorker(url)
-  await Promise.all(data.tiles.map((b64, i) => putR2Object(tileKey(projectId, i), Buffer.from(b64, 'base64'), 'image/png')))
-  const meta: ArticleMeta = { height: data.height, width: data.width, tileCount: data.tiles.length, capturedAt: new Date().toISOString(), blocks: data.blocks }
+  // 1回目は先頭 CHUNK_TILES 枚。残りがあれば同じ高さを指定して順に撮る（1回の応答サイズ・撮影時間を抑える）
+  const first = await callWorker(url, { from: 0, count: CHUNK_TILES, height: 0 })
+  const saveTiles = (d: WorkerResult, offset: number) =>
+    Promise.all(d.tiles.map((b64, i) => putR2Object(tileKey(projectId, offset + i), Buffer.from(b64, 'base64'), 'image/png')))
+  await saveTiles(first, 0)
+  const total = first.totalTiles ?? first.tiles.length
+  for (let from = first.tiles.length; from < total; from += CHUNK_TILES) {
+    const next = await callWorker(url, { from, count: CHUNK_TILES, height: first.height })
+    if (!next.tiles.length) throw new Error('worker returned no tiles for a later chunk')
+    await saveTiles(next, from)
+  }
+  const meta: ArticleMeta = { height: first.height, width: first.width, tileCount: total, capturedAt: new Date().toISOString(), blocks: first.blocks }
   // meta は最後に書く（meta がある = 全タイル保存済み）
   await putR2Object(metaKey(projectId), JSON.stringify(meta), 'application/json')
   return meta
