@@ -136,6 +136,8 @@ export default {
       return Response.json({ height: h, width: WIDTH, tileHeight: TILE, totalTiles, from, tiles, blocks, truncated, ms: Date.now() - t0 })
     } catch (e) {
       console.error('screenshot failed', target, e) // 詳細はログのみ。応答には出さない
+      // 無料枠のブラウザ起動制限（20秒に1回）。呼び出し側が待って再試行できるよう 429 で返す
+      if (/\b429\b|rate limit/i.test(String((e as Error)?.message ?? e))) return Response.json({ error: 'rate limited' }, { status: 429, headers: { 'Retry-After': '21' } })
       return Response.json({ error: 'screenshot failed' }, { status: 502 })
     } finally {
       await browser?.close().catch(() => {})

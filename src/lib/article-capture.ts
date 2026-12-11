@@ -65,19 +65,33 @@ async function callWorker(url: string, range?: { from: number; count: number; he
   }
 }
 
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
+/** 無料枠は新しいブラウザの起動が20秒に1回まで（429）。分割撮影の2回目以降は、待って再試行する */
+async function callWorkerWithRetry(url: string, range: { from: number; count: number; height: number }): Promise<WorkerResult> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await callWorker(url, range)
+    } catch (e) {
+      if (attempt >= 3 || !/\b429\b/.test(String((e as Error)?.message))) throw e
+      await sleep(21000)
+    }
+  }
+}
+
 /** 既に保存済みなら再撮影しない。失敗時は例外（呼び出し側で thum.io にフォールバック）。 */
 export async function captureArticle(projectId: string, url: string): Promise<ArticleMeta> {
   const existing = await getArticleMeta(projectId)
   if (existing) return existing
 
   // 1回目は先頭 CHUNK_TILES 枚。残りがあれば同じ高さを指定して順に撮る（1回の応答サイズ・撮影時間を抑える）
-  const first = await callWorker(url, { from: 0, count: CHUNK_TILES, height: 0 })
+  const first = await callWorkerWithRetry(url, { from: 0, count: CHUNK_TILES, height: 0 })
   const saveTiles = (d: WorkerResult, offset: number) =>
     Promise.all(d.tiles.map((b64, i) => putR2Object(tileKey(projectId, offset + i), Buffer.from(b64, 'base64'), 'image/png')))
   await saveTiles(first, 0)
   const total = first.totalTiles ?? first.tiles.length
   for (let from = first.tiles.length; from < total; from += CHUNK_TILES) {
-    const next = await callWorker(url, { from, count: CHUNK_TILES, height: first.height })
+    const next = await callWorkerWithRetry(url, { from, count: CHUNK_TILES, height: first.height })
     if (!next.tiles.length) throw new Error('worker returned no tiles for a later chunk')
     await saveTiles(next, from)
   }
