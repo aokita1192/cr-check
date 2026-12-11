@@ -1,16 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3'
+import { putR2Raw } from '@/lib/s3'
 import { supabase } from '@/lib/supabase'
 
 
-const r2 = new S3Client({
-  region: 'auto',
-  endpoint: process.env.R2_ENDPOINT!,
-  credentials: {
-    accessKeyId: process.env.R2_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
-  },
-})
 
 export async function POST(request: NextRequest) {
   try {
@@ -37,14 +29,7 @@ export async function POST(request: NextRequest) {
 
     const buffer = new Uint8Array(await file.arrayBuffer())
 
-    await r2.send(
-      new PutObjectCommand({
-        Bucket: process.env.R2_BUCKET_NAME!,
-        Key: key,
-        Body: buffer,
-        ContentType: file.type,
-      })
-    )
+    await putR2Raw(key, buffer, file.type)
 
     const publicBase = process.env.R2_PUBLIC_URL ?? `${process.env.R2_ENDPOINT}/${process.env.R2_BUCKET_NAME}`
     const fileUrl = `${publicBase}/${key}`

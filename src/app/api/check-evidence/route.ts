@@ -5,8 +5,8 @@ import { logUsage } from '@/lib/log-usage'
 
 
 const anthropic = new Anthropic()
-const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY ?? ''
-const SHEETS_ID = process.env.PRICE_SHEET_ID ?? '1fEFmeeEVk2jeL3Z3MnZZ82ixaPVSDSXaTP60LDakZjY'
+const googleApiKey = () => process.env.GOOGLE_API_KEY ?? ''
+const sheetsId = () => process.env.PRICE_SHEET_ID ?? '1fEFmeeEVk2jeL3Z3MnZZ82ixaPVSDSXaTP60LDakZjY'
 const EVIDENCE_SHEET_GID = '541691112'
 
 let cachedEvidenceData: EvidenceRow[] | null = null
@@ -34,7 +34,7 @@ async function fetchEvidenceData(): Promise<EvidenceRow[]> {
   if (cachedEvidenceData && Date.now() < evidenceCacheExpiry) return cachedEvidenceData
 
   const metaRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${SHEETS_ID}?key=${GOOGLE_API_KEY}&fields=sheets.properties`
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetsId()}?key=${googleApiKey()}&fields=sheets.properties`
   )
   if (!metaRes.ok) return []
   const meta = await metaRes.json()
@@ -44,7 +44,7 @@ async function fetchEvidenceData(): Promise<EvidenceRow[]> {
   const sheetName: string = sheet?.properties?.title ?? '②エビデンスリスト'
 
   const dataRes = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${SHEETS_ID}/values/${encodeURIComponent(sheetName)}?key=${GOOGLE_API_KEY}`
+    `https://sheets.googleapis.com/v4/spreadsheets/${sheetsId()}/values/${encodeURIComponent(sheetName)}?key=${googleApiKey()}`
   )
   if (!dataRes.ok) return []
 
@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
   const userEmail = authPayload?.email ?? 'unknown'
 
   try {
-    if (!GOOGLE_API_KEY) {
+    if (!googleApiKey()) {
       return NextResponse.json({ error: 'GOOGLE_API_KEY が未設定です' }, { status: 500 })
     }
 

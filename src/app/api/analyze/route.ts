@@ -4,8 +4,8 @@ import Anthropic from '@anthropic-ai/sdk'
 
 const anthropic = new Anthropic()
 
-const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY ?? ''
-const hasValidApiKey = GOOGLE_API_KEY.startsWith('AIza')
+const googleApiKey = () => process.env.GOOGLE_API_KEY ?? ''
+const hasValidApiKey = () => googleApiKey().startsWith('AIza')
 
 function extractBase64(dataUrl: string) {
   return {
@@ -17,8 +17,8 @@ function extractBase64(dataUrl: string) {
 function buildDriveDownloadUrl(url: string): string {
   const fileId = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/)?.[1]
   if (!fileId) return url
-  if (hasValidApiKey) {
-    return `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${GOOGLE_API_KEY}&supportsAllDrives=true`
+  if (hasValidApiKey()) {
+    return `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${googleApiKey()}&supportsAllDrives=true`
   }
   return `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`
 }

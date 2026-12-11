@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import { verifyToken } from '@/lib/auth-token'
 
 
-const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? 'aokita@mota.inc')
+const adminEmails = () => (process.env.ADMIN_EMAILS ?? 'aokita@mota.inc')
   .split(',').map(e => e.trim().toLowerCase())
 
 function getAdminClient() {
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
   const token = request.cookies.get('auth_token')?.value
   const payload = token ? await verifyToken(token) : null
 
-  if (!payload || !ADMIN_EMAILS.includes(payload.email.toLowerCase())) {
+  if (!payload || !adminEmails().includes(payload.email.toLowerCase())) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 

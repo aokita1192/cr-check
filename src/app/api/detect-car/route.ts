@@ -6,9 +6,9 @@ import { logUsage } from '@/lib/log-usage'
 
 const anthropic = new Anthropic()
 
-const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY ?? ''
-const SHEETS_ID = process.env.PRICE_SHEET_ID ?? '1fEFmeeEVk2jeL3Z3MnZZ82ixaPVSDSXaTP60LDakZjY'
-const BASIC_SHEET_GID  = process.env.PRICE_SHEET_GID ?? '1274815939'
+const googleApiKey = () => process.env.GOOGLE_API_KEY ?? ''
+const sheetsId = () => process.env.PRICE_SHEET_ID ?? '1fEFmeeEVk2jeL3Z3MnZZ82ixaPVSDSXaTP60LDakZjY'
+const basicSheetGid = () => process.env.PRICE_SHEET_GID ?? '1274815939'
 const BID_SHEET_GID    = '1915590926'
 const OLD_SHEETS_ID    = '1LqLCjKd8UgQgXNVn-DDfAIEeHVwJTUbmDY7OkZVojcs'
 
@@ -75,7 +75,7 @@ export type DetectResult = {
 async function fetchBasicSheet(): Promise<SheetRow[]> {
   if (cachedBasic && Date.now() < basicExpiry) return cachedBasic
   const meta = await fetchSheetMeta()
-  const name = meta[BASIC_SHEET_GID] ?? '【査定実績】基本'
+  const name = meta[basicSheetGid()] ?? '【査定実績】基本'
   const rows = await fetchValues(name)
   const headerIdx = rows.findIndex(r =>
     r.some(c => c.replace(/\n/g, '').trim() === 'メーカー') &&
@@ -147,7 +147,7 @@ function yenToMan(yen: number): string { return yen > 0 ? `${Math.round(yen / 10
 async function fetchOldSheet(): Promise<OldRow[]> {
   if (cachedOld && Date.now() < oldExpiry) return cachedOld
   const res = await fetch(
-    `https://sheets.googleapis.com/v4/spreadsheets/${OLD_SHEETS_ID}/values/${encodeURIComponent('査定事例')}?key=${GOOGLE_API_KEY}`
+    `https://sheets.googleapis.com/v4/spreadsheets/${OLD_SHEETS_ID}/values/${encodeURIComponent('査定事例')}?key=${googleApiKey()}`
   )
   if (!res.ok) return []
   const rows: string[][] = (await res.json()).values ?? []
@@ -182,7 +182,7 @@ function oldToText(rows: OldRow[]): string {
 let cachedMeta: Record<string, string> | null = null; let metaExpiry = 0
 async function fetchSheetMeta(): Promise<Record<string, string>> {
   if (cachedMeta && Date.now() < metaExpiry) return cachedMeta
-  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEETS_ID}?key=${GOOGLE_API_KEY}&fields=sheets.properties`)
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetsId()}?key=${googleApiKey()}&fields=sheets.properties`)
   if (!res.ok) return {}
   const json = await res.json()
   const map: Record<string, string> = {}
@@ -191,7 +191,7 @@ async function fetchSheetMeta(): Promise<Record<string, string>> {
   return map
 }
 async function fetchValues(sheetName: string): Promise<string[][]> {
-  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEETS_ID}/values/${encodeURIComponent(sheetName)}?key=${GOOGLE_API_KEY}`)
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetsId()}/values/${encodeURIComponent(sheetName)}?key=${googleApiKey()}`)
   if (!res.ok) return []
   return (await res.json()).values ?? []
 }
@@ -369,9 +369,9 @@ function verifyOtherMatch(p: DetectResult, bidRows: BidRow[], oldRows: OldRow[])
 
 // ── GET（デバッグ用：ヘッダー確認） ─────────────────────
 export async function GET() {
-  if (!GOOGLE_API_KEY) return NextResponse.json({ error: 'no key' }, { status: 500 })
+  if (!googleApiKey()) return NextResponse.json({ error: 'no key' }, { status: 500 })
   const meta = await fetchSheetMeta()
-  const name = meta[BASIC_SHEET_GID] ?? '【査定実績】基本'
+  const name = meta[basicSheetGid()] ?? '【査定実績】基本'
   const rows = await fetchValues(name)
   const headerIdx = rows.findIndex(r =>
     r.some(c => c.replace(/\n/g, '').trim() === 'メーカー') &&
@@ -389,7 +389,7 @@ export async function POST(request: NextRequest) {
   const userEmail = authPayload?.email ?? 'unknown'
 
   try {
-    if (!GOOGLE_API_KEY) return NextResponse.json({ error: 'GOOGLE_API_KEY が未設定です' }, { status: 500 })
+    if (!googleApiKey()) return NextResponse.json({ error: 'GOOGLE_API_KEY が未設定です' }, { status: 500 })
     const { frameBase64, projectId } = await request.json()
     if (!frameBase64) return NextResponse.json({ error: '動画フレームが不足しています' }, { status: 400 })
 

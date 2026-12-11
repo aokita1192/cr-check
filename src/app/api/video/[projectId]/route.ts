@@ -1,15 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3'
+import { getR2Response } from '@/lib/s3'
 import { supabase } from '@/lib/supabase'
 
-const r2 = new S3Client({
-  region: 'auto',
-  endpoint: process.env.R2_ENDPOINT!,
-  credentials: {
-    accessKeyId: process.env.R2_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
-  },
-})
 
 export async function GET(
   request: NextRequest,
@@ -34,29 +26,22 @@ export async function GET(
   const range = request.headers.get('range')
 
   try {
-    const command = new GetObjectCommand({
-      Bucket: process.env.R2_BUCKET_NAME!,
-      Key: key,
-      Range: range ?? undefined,
-    })
-
-    const r2Response = await r2.send(command)
+    const r2Response = await getR2Response(key, range)
+    if (!r2Response.ok || !r2Response.body) throw new Error(`R2 GET failed: ${r2Response.status}`)
 
     const headers = new Headers()
-    headers.set('Content-Type', r2Response.ContentType ?? 'video/mp4')
+    headers.set('Content-Type', r2Response.headers.get('content-type') ?? 'video/mp4')
     headers.set('Accept-Ranges', 'bytes')
     headers.set('Cache-Control', 'public, max-age=3600')
-    if (r2Response.ContentLength != null) {
-      headers.set('Content-Length', String(r2Response.ContentLength))
-    }
-    if (r2Response.ContentRange) {
-      headers.set('Content-Range', r2Response.ContentRange)
-    }
+    const contentLength = r2Response.headers.get('content-length')
+    if (contentLength) headers.set('Content-Length', contentLength)
+    const contentRange = r2Response.headers.get('content-range')
+    if (contentRange) headers.set('Content-Range', contentRange)
 
-    const webStream = r2Response.Body as unknown as ReadableStream
+    const webStream = r2Response.body
 
     return new NextResponse(webStream, {
-      status: range ? 206 : 200,
+      status: r2Response.status,
       headers,
     })
   } catch (err) {
