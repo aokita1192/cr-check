@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
 
 
-const GOOGLE_API_KEY = process.env.GOOGLE_API_KEY ?? ''
+const googleApiKey = () => process.env.GOOGLE_API_KEY ?? ''
 // Google APIキーは "AIza" で始まる
-const hasValidApiKey = GOOGLE_API_KEY.startsWith('AIza')
+const hasValidApiKey = () => googleApiKey().startsWith('AIza')
 
 function extractDriveFileId(url: string): string | null {
   const match = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/)
@@ -12,8 +12,8 @@ function extractDriveFileId(url: string): string | null {
 }
 
 function buildDriveUrl(fileId: string): string {
-  if (hasValidApiKey) {
-    return `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${GOOGLE_API_KEY}&supportsAllDrives=true`
+  if (hasValidApiKey()) {
+    return `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media&key=${googleApiKey()}&supportsAllDrives=true`
   }
   return `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`
 }

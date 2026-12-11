@@ -6,8 +6,9 @@ const TILE = 6000
 const WIDTH = 1280
 // 応答サイズ・メモリ対策: 撮影する高さの上限（超えた分は切り捨て、truncated: true を返す）
 // スクロールで遅延読み込みを発火させる上限と揃える。それ以降は読み込まれていないため撮っても意味がない
-// 長い記事（約77000px）も収まるよう 120000px（タイル最大20枚）
-const MAX_HEIGHT = 120000
+// 長い記事向けに 300000px（タイル最大50枚）。1回の応答に全タイルを載せるとメモリ・時間の上限に当たるため、
+// from / count で分割して呼べる（呼び出し側が複数回に分けて撮影する）
+const MAX_HEIGHT = 300000
 
 // 定数時間比較（SHA-256 で長さを揃えてから比較）
 async function safeEqual(a: string, b: string): Promise<boolean> {
@@ -40,7 +41,9 @@ function isBlockedUrl(raw: string): boolean {
   return false
 }
 
-// GET /?url=<記事URL> → { height, width, tiles: [base64 png, ...] }
+// GET /?url=<記事URL>[&from=<開始タイル番号>&count=<枚数>&h=<高さ固定>]
+//   → { height, width, totalTiles, from, tiles: [base64 png, ...] }
+// from>0 の呼び出しは blocks を返さない（先頭の呼び出しだけで足りるため）。h は2回目以降に高さを揃えるために渡す
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     // 公開URLなので、共有シークレットのない呼び出しは拒否（無料枠の浪費・任意URL撮影の防止）
@@ -49,6 +52,13 @@ export default {
     const target = new URL(request.url).searchParams.get('url')
     if (!target || !/^https?:\/\//.test(target)) return Response.json({ error: 'url required' }, { status: 400 })
     if (isBlockedUrl(target)) return Response.json({ error: 'url not allowed' }, { status: 400 })
+
+    const sp = new URL(request.url).searchParams
+    const num = (k: string) => { const n = Number(sp.get(k)); return Number.isInteger(n) && n > 0 ? n : 0 }
+    const from = Math.max(0, Math.floor(Number(sp.get('from')) || 0))
+    const count = num('count') // 0 = 最後まで
+    const forcedH = num('h')
+    const scrollMax = count ? Math.min(MAX_HEIGHT, (from + count) * TILE) : MAX_HEIGHT
 
     const t0 = Date.now()
     let browser: Awaited<ReturnType<typeof launch>> | undefined
@@ -61,20 +71,29 @@ export default {
       await page.waitForTimeout(1000)
 
       // 遅延読み込みを発火させるため、下までスクロール
-      let h = await page.evaluate(() => document.documentElement.scrollHeight)
-      for (let y = 0; y < h && y < MAX_HEIGHT; y += 800) {
-        await page.evaluate((v) => window.scrollTo(0, v), y)
-        await page.waitForTimeout(100)
-        h = await page.evaluate(() => document.documentElement.scrollHeight)
-      }
+      // スクロール中だけビューポートを高くして歩数を減らす（遅延読み込みは各領域が画面に入れば発火する）。
+      // ループはページ内で一括実行して往復も減らし、終わったら元のビューポートに戻す
+      const SCROLL_VH = 3200
+      await page.setViewportSize({ width: WIDTH, height: SCROLL_VH })
+      await page.evaluate(async ({ max, step }) => {
+        let h = document.documentElement.scrollHeight
+        for (let y = 0; y < h && y < max; y += step) {
+          window.scrollTo(0, y)
+          await new Promise((r) => setTimeout(r, 100))
+          h = document.documentElement.scrollHeight
+        }
+      }, { max: scrollMax, step: SCROLL_VH })
+      await page.setViewportSize({ width: WIDTH, height: 800 })
       await page.evaluate(() => window.scrollTo(0, 0))
       await page.waitForTimeout(400)
-      h = await page.evaluate(() => document.documentElement.scrollHeight)
+      let h = await page.evaluate(() => document.documentElement.scrollHeight)
       const truncated = h > MAX_HEIGHT
       if (truncated) h = MAX_HEIGHT
+      if (forcedH) h = Math.min(forcedH, MAX_HEIGHT) // 2回目以降: 先頭の呼び出しと高さを揃える
+      const totalTiles = Math.ceil(h / TILE)
 
       // 文字ブロック（葉のブロック）の位置。AI指摘の引用文をスクショ上で探すために使う
-      const blocks = await page.evaluate(() => {
+      const blocks = from > 0 ? [] : await page.evaluate(() => {
         const out: { text: string; x: number; y: number; w: number; h: number }[] = []
         const isBlock = (el: Element) => getComputedStyle(el).display !== 'inline'
         for (const el of Array.from(document.body.querySelectorAll('*'))) {
@@ -102,17 +121,23 @@ export default {
       await page.setViewportSize({ width: WIDTH, height: TILE })
       await page.waitForTimeout(300)
       const tiles: string[] = []
-      for (let y = 0; y < h; y += TILE) {
+      const end = count ? Math.min(totalTiles, from + count) : totalTiles
+      for (let i = from; i < end; i++) {
+        const y = i * TILE
         const th = Math.min(TILE, h - y)
-        await page.evaluate((v) => window.scrollTo(0, v), y)
-        await page.waitForTimeout(300)
-        const sy = await page.evaluate(() => Math.round(window.scrollY))
+        const sy = await page.evaluate(async (v) => {
+          window.scrollTo(0, v)
+          await new Promise((r) => setTimeout(r, 300))
+          return Math.round(window.scrollY)
+        }, y)
         const buf = await page.screenshot({ clip: { x: 0, y: y - sy, width: WIDTH, height: th } })
         tiles.push(buf.toString('base64'))
       }
-      return Response.json({ height: h, width: WIDTH, tileHeight: TILE, tiles, blocks, truncated, ms: Date.now() - t0 })
+      return Response.json({ height: h, width: WIDTH, tileHeight: TILE, totalTiles, from, tiles, blocks, truncated, ms: Date.now() - t0 })
     } catch (e) {
       console.error('screenshot failed', target, e) // 詳細はログのみ。応答には出さない
+      // 無料枠のブラウザ起動制限（20秒に1回）。呼び出し側が待って再試行できるよう 429 で返す
+      if (/\b429\b|rate limit/i.test(String((e as Error)?.message ?? e))) return Response.json({ error: 'rate limited' }, { status: 429, headers: { 'Retry-After': '21' } })
       return Response.json({ error: 'screenshot failed' }, { status: 502 })
     } finally {
       await browser?.close().catch(() => {})

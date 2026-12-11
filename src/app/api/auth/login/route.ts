@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { signToken } from '@/lib/auth-token'
 
 
-const ALLOWED_EMAILS = (process.env.ALLOWED_EMAILS ?? 'aokita@mota.inc')
+const allowedEmails = () => (process.env.ALLOWED_EMAILS ?? 'aokita@mota.inc')
   .split(',').map(e => e.trim().toLowerCase())
 
 const IS_PROD = process.env.NODE_ENV === 'production'
@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   const { email } = await request.json()
   const normalized = (email ?? '').trim().toLowerCase()
 
-  if (!normalized || !ALLOWED_EMAILS.includes(normalized)) {
+  if (!normalized || !allowedEmails().includes(normalized)) {
     return NextResponse.json(
       { error: 'このメールアドレスは許可されていません' },
       { status: 403 }

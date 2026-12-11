@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyToken } from '@/lib/auth-token'
 
-const ALLOWED_EMAILS = (process.env.ALLOWED_EMAILS ?? 'aokita@mota.inc')
+const allowedEmails = () => (process.env.ALLOWED_EMAILS ?? 'aokita@mota.inc')
   .split(',').map(e => e.trim().toLowerCase())
-const ADMIN_EMAILS = (process.env.ADMIN_EMAILS ?? 'aokita@mota.inc')
+const adminEmails = () => (process.env.ADMIN_EMAILS ?? 'aokita@mota.inc')
   .split(',').map(e => e.trim().toLowerCase())
 
 export async function proxy(request: NextRequest) {
@@ -45,7 +45,7 @@ export async function proxy(request: NextRequest) {
 
   const payload = await verifyToken(token)
 
-  if (!payload || !ALLOWED_EMAILS.includes(payload.email.toLowerCase())) {
+  if (!payload || !allowedEmails().includes(payload.email.toLowerCase())) {
     const res = NextResponse.redirect(new URL('/login', request.url))
     res.cookies.delete('auth_token')
     res.cookies.delete('user_email')
@@ -53,7 +53,7 @@ export async function proxy(request: NextRequest) {
   }
 
   // /admin は管理者のみ
-  if (pathname.startsWith('/admin') && !ADMIN_EMAILS.includes(payload.email.toLowerCase())) {
+  if (pathname.startsWith('/admin') && !adminEmails().includes(payload.email.toLowerCase())) {
     return NextResponse.redirect(new URL('/', request.url))
   }
 

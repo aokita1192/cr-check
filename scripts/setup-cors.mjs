@@ -1,16 +1,23 @@
 import { S3Client, PutBucketCorsCommand } from '@aws-sdk/client-s3'
 
+// 使い方: R2_ENDPOINT=... R2_ACCESS_KEY_ID=... R2_SECRET_ACCESS_KEY=... R2_BUCKET_NAME=... node scripts/setup-cors.mjs
+function requireEnv(name) {
+  const v = process.env[name]
+  if (!v) { console.error(`環境変数 ${name} が未設定です`); process.exit(1) }
+  return v
+}
+
 const r2 = new S3Client({
   region: 'auto',
-  endpoint: 'https://7370d82311a26f7d8ef15cde583c3e0b.r2.cloudflarestorage.com',
+  endpoint: requireEnv('R2_ENDPOINT'),
   credentials: {
-    accessKeyId: '5178cdd5b3e0e0d801ea6af01efdc2d4',
-    secretAccessKey: 'e0a0f36c8849b1afac30ee960fecc5751193ff973aa493a15b744f808f4a97fb',
+    accessKeyId: requireEnv('R2_ACCESS_KEY_ID'),
+    secretAccessKey: requireEnv('R2_SECRET_ACCESS_KEY'),
   },
 })
 
 await r2.send(new PutBucketCorsCommand({
-  Bucket: 'video-review-storage',
+  Bucket: requireEnv('R2_BUCKET_NAME'),
   CORSConfiguration: {
     CORSRules: [
       {
