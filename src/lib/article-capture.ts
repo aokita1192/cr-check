@@ -21,6 +21,16 @@ export async function getArticleTile(projectId: string, i: number): Promise<Buff
   return getR2Object(tileKey(projectId, i))
 }
 
+/**
+ * ブラウザに渡すタイル画像のURL。R2_PUBLIC_URL があれば R2 から直接配信（Vercel を経由せず Fast Origin Transfer を消費しない）。
+ * 未設定なら従来どおり API 経由（proxyPath）。?v= は再撮影時にキャッシュを無効化するため。
+ */
+export function articleTileUrl(projectId: string, i: number, meta: ArticleMeta, proxyPath: string): string {
+  const base = process.env.R2_PUBLIC_URL?.trim().replace(/\/+$/, '')
+  if (!base) return proxyPath
+  return `${base}/${tileKey(projectId, i)}?v=${encodeURIComponent(meta.capturedAt)}`
+}
+
 async function callWorker(url: string): Promise<{ height: number; width: number; tiles: string[]; blocks?: TextBlock[] }> {
   const key = process.env.SCREENSHOT_WORKER_KEY
   if (!key) throw new Error('screenshot worker not configured')

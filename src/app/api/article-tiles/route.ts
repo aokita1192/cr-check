@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { supabase } from '@/lib/supabase'
-import { captureArticle, getArticleMeta, getArticleTile } from '@/lib/article-capture'
+import { captureArticle, getArticleMeta, getArticleTile, articleTileUrl, type ArticleMeta } from '@/lib/article-capture'
 
 export const maxDuration = 60
 
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest) {
     const buf = await getArticleTile(projectId, i)
     if (!buf) return NextResponse.json({ error: 'not found' }, { status: 404 })
     return new NextResponse(new Uint8Array(buf), {
-      headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=86400, immutable' },
+      headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400, s-maxage=86400, immutable' },
     })
   }
 
@@ -28,25 +28,25 @@ export async function GET(request: NextRequest) {
     .from('projects').select('video_url, media_type').eq('id', projectId).single()
   if (!project || project.media_type !== 'article') return NextResponse.json({ error: 'not found' }, { status: 404 })
 
-  const respond = (tileCount: number, height: number) => NextResponse.json({
+  const respond = (meta: ArticleMeta) => NextResponse.json({
     source: 'worker',
-    height,
-    tiles: Array.from({ length: tileCount }, (_, i) => `/api/article-tiles?project=${projectId}&tile=${i}`),
+    height: meta.height,
+    tiles: Array.from({ length: meta.tileCount }, (_, i) => articleTileUrl(projectId, i, meta, `/api/article-tiles?project=${projectId}&tile=${i}`)),
   }, { headers: { 'Cache-Control': 'no-store' } })
 
   const cached = await getArticleMeta(projectId)
-  if (cached) return respond(cached.tileCount, cached.height)
+  if (cached) return respond(cached)
 
   try {
     const meta = await captureArticle(projectId, project.video_url)
-    return respond(meta.tileCount, meta.height)
+    return respond(meta)
   } catch (e) {
     console.error('article capture failed', e)
     // 作成時のバックグラウンド撮影が進行中の可能性があるため、少し待って保存を確認する
     for (let n = 0; n < 8; n++) {
       await sleep(3000)
       const m = await getArticleMeta(projectId)
-      if (m) return respond(m.tileCount, m.height)
+      if (m) return respond(m)
     }
     // フォールバック: thum.io の1枚撮り（約16000pxで切れる）。キャッシュしない
     return NextResponse.json({
